@@ -39,6 +39,11 @@ public class PedidoUsuario {
     @Column(name = "id_usuario", nullable = false)
     private Long idUsuario;
 
+    // La FK sigue gestionada por idUsuario; esta relación permite navegar desde Usuario.
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_usuario", insertable = false, updatable = false)
+    private Usuario usuario;
+
     public PedidoUsuario() {}
 
     public PedidoUsuario(Long idPedido, Integer idDireccion, LocalDateTime fechaPedido, EstadoPedido estado, BigDecimal subtotal, BigDecimal costoEnvio, BigDecimal total, Long idUsuario) {
@@ -114,5 +119,9 @@ public class PedidoUsuario {
 
     public void setIdUsuario(Long idUsuario) {
         this.idUsuario = idUsuario;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
     }
 }

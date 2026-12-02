@@ -10,4 +10,5 @@ public interface PedidoUsuarioRepository extends JpaRepository<PedidoUsuario, Lo
 
     List<PedidoUsuario> findByIdUsuario(Long idUsuario);
     List<PedidoUsuario> findByEstado(EstadoPedido estado);
+    List<PedidoUsuario> findByUsuarioIdUsuarioOrderByFechaPedidoDesc(Long idUsuario);
 }
