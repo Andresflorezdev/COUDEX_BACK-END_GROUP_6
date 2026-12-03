@@ -152,7 +152,18 @@ erDiagram
 - JDK 25.
 - PostgreSQL con la base de datos y el esquema creados.
 
-La conexión se configura en `src/main/resources/application.properties`. Ajusta `spring.datasource.url`, `spring.datasource.username` y `spring.datasource.password` para tu entorno. Hibernate usa `ddl-auto=validate`, por lo que valida el esquema existente y no lo crea ni modifica.
+La conexión se configura mediante las variables `DB_URL`, `DB_USERNAME` y `DB_PASSWORD`, referenciadas desde `src/main/resources/application.properties`. El archivo `.env.example` muestra los nombres y el formato; Spring Boot no carga archivos `.env` automáticamente, así que configura las variables en IntelliJ o en el entorno desde el que inicies la aplicación. No guardes la contraseña real en el repositorio.
+
+En IntelliJ IDEA, abre **Run > Edit Configurations**, selecciona `BibliotecaApiApplication` y agrega las variables en **Environment variables**. Para una ejecución temporal desde PowerShell:
+
+```powershell
+$env:DB_URL = "jdbc:postgresql://localhost:5432/Raton_de_biblioteca"
+$env:DB_USERNAME = "postgres"
+$env:DB_PASSWORD = "<tu-contraseña-local>"
+.\mvnw.cmd spring-boot:run
+```
+
+Hibernate usa `ddl-auto=validate`, por lo que valida el esquema existente y no lo crea ni modifica.
 
 
 La API queda disponible en `http://localhost:8080`.
