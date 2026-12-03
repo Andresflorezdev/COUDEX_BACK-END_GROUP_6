@@ -9,6 +9,6 @@ import java.util.List;
 public interface PedidoUsuarioRepository extends JpaRepository<PedidoUsuario, Long> {
 
     List<PedidoUsuario> findByIdUsuario(Long idUsuario);
+    List<PedidoUsuario> findByIdUsuarioAndEstado(Long idUsuario, EstadoPedido estado);
     List<PedidoUsuario> findByEstado(EstadoPedido estado);
-    List<PedidoUsuario> findByUsuarioIdUsuarioOrderByFechaPedidoDesc(Long idUsuario);
 }

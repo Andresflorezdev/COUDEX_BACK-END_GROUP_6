@@ -6,6 +6,7 @@ import com.codex.biblioteca_api.exception.RecursoNoEncontradoException;
 import com.codex.biblioteca_api.model.EstadoPedido;
 import com.codex.biblioteca_api.model.PedidoUsuario;
 import com.codex.biblioteca_api.repository.PedidoUsuarioRepository;
+import com.codex.biblioteca_api.repository.UsuarioRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +21,17 @@ import java.util.Optional;
 public class PedidoUsuarioService {
 
     private final PedidoUsuarioRepository pedidoRepository;
+    private final UsuarioRepository usuarioRepository;
 
-    public PedidoUsuarioService(PedidoUsuarioRepository pedidoRepository) {
+    public PedidoUsuarioService(PedidoUsuarioRepository pedidoRepository,
+                                UsuarioRepository usuarioRepository) {
         this.pedidoRepository = pedidoRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
     public PedidoResponseDTO crear(PedidoRequestDTO requestDTO) {
         validarRequest(requestDTO);
+        validarUsuarioExiste(requestDTO.getIdUsuario());
 
         PedidoUsuario pedido = new PedidoUsuario();
         mapearRequestAEntidad(requestDTO, pedido);
@@ -37,9 +42,7 @@ public class PedidoUsuarioService {
         if (pedido.getFechaPedido() == null) {
             pedido.setFechaPedido(LocalDateTime.now());
         }
-        if (pedido.getTotal() == null) {
-            pedido.setTotal(calcularTotal(pedido.getSubtotal(), pedido.getCostoEnvio()));
-        }
+        pedido.setTotal(calcularTotal(pedido.getSubtotal(), pedido.getCostoEnvio()));
 
         PedidoUsuario guardado = pedidoRepository.save(pedido);
         return mapearEntidadAResponse(guardado);
@@ -50,6 +53,14 @@ public class PedidoUsuarioService {
         List<PedidoUsuario> pedidos;
 
         if (idUsuario != null) {
+            if (!usuarioRepository.existsById(idUsuario)) {
+                throw new RecursoNoEncontradoException("Usuario no encontrado con id: " + idUsuario);
+            }
+        }
+
+        if (idUsuario != null && estado != null) {
+            pedidos = pedidoRepository.findByIdUsuarioAndEstado(idUsuario, estado);
+        } else if (idUsuario != null) {
             pedidos = pedidoRepository.findByIdUsuario(idUsuario);
         } else if (estado != null) {
             pedidos = pedidoRepository.findByEstado(estado);
@@ -72,6 +83,7 @@ public class PedidoUsuarioService {
 
     public PedidoResponseDTO actualizar(Long id, PedidoRequestDTO requestDTO) {
         validarRequest(requestDTO);
+        validarUsuarioExiste(requestDTO.getIdUsuario());
         PedidoUsuario pedido = buscarEntidadPorId(id);
 
         mapearRequestAEntidad(requestDTO, pedido);
@@ -79,9 +91,7 @@ public class PedidoUsuarioService {
         if (pedido.getFechaPedido() == null) {
             pedido.setFechaPedido(LocalDateTime.now());
         }
-        if (pedido.getTotal() == null) {
-            pedido.setTotal(calcularTotal(pedido.getSubtotal(), pedido.getCostoEnvio()));
-        }
+        pedido.setTotal(calcularTotal(pedido.getSubtotal(), pedido.getCostoEnvio()));
 
         PedidoUsuario actualizado = pedidoRepository.save(pedido);
         return mapearEntidadAResponse(actualizado);
@@ -116,8 +126,11 @@ public class PedidoUsuarioService {
         if (requestDTO.getCostoEnvio() != null && requestDTO.getCostoEnvio().compareTo(BigDecimal.ZERO) < 0) {
             throw new IllegalArgumentException("El campo costoEnvio no puede ser negativo");
         }
-        if (requestDTO.getTotal() != null && requestDTO.getTotal().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("El campo total no puede ser negativo");
+    }
+
+    private void validarUsuarioExiste(Long idUsuario) {
+        if (!usuarioRepository.existsById(idUsuario)) {
+            throw new RecursoNoEncontradoException("Usuario no encontrado con id: " + idUsuario);
         }
     }
 
@@ -135,7 +148,6 @@ public class PedidoUsuarioService {
         destino.setEstado(requestDTO.getEstado());
         destino.setSubtotal(requestDTO.getSubtotal());
         destino.setCostoEnvio(requestDTO.getCostoEnvio());
-        destino.setTotal(requestDTO.getTotal());
         destino.setIdUsuario(requestDTO.getIdUsuario());
     }
 

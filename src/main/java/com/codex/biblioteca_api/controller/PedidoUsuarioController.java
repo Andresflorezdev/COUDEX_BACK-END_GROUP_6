@@ -4,6 +4,7 @@ import com.codex.biblioteca_api.dto.PedidoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoResponseDTO;
 import com.codex.biblioteca_api.model.EstadoPedido;
 import com.codex.biblioteca_api.service.PedidoUsuarioService;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +13,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/pedidos")
+@Tag(name = "Pedidos")
 public class PedidoUsuarioController {
 
     private final PedidoUsuarioService pedidoService;

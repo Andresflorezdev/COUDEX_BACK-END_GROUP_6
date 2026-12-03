@@ -12,7 +12,6 @@ public class PedidoRequestDTO {
     private EstadoPedido estado;
     private BigDecimal subtotal;
     private BigDecimal costoEnvio;
-    private BigDecimal total;
     private Long idUsuario;
 
     public PedidoRequestDTO() {}
@@ -55,14 +54,6 @@ public class PedidoRequestDTO {
 
     public void setCostoEnvio(BigDecimal costoEnvio) {
         this.costoEnvio = costoEnvio;
-    }
-
-    public BigDecimal getTotal() {
-        return total;
-    }
-
-    public void setTotal(BigDecimal total) {
-        this.total = total;
     }
 
     public Long getIdUsuario() {
