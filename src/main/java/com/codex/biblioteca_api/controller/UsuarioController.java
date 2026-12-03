@@ -1,11 +1,11 @@
 package com.codex.biblioteca_api.controller;
 
-import com.codex.biblioteca_api.dto.PedidoResumenResponse;
 import com.codex.biblioteca_api.dto.UsuarioCreateRequest;
 import com.codex.biblioteca_api.dto.UsuarioResponse;
 import com.codex.biblioteca_api.dto.UsuarioUpdateRequest;
 import com.codex.biblioteca_api.service.UsuarioService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,6 +13,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/usuarios")
+@Tag(name = "Usuarios")
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
@@ -47,10 +48,5 @@ public class UsuarioController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void desactivar(@PathVariable Long id) {
         usuarioService.desactivar(id);
-    }
-
-    @GetMapping("/{id}/pedidos")
-    public List<PedidoResumenResponse> pedidos(@PathVariable Long id) {
-        return usuarioService.pedidosDe(id);
     }
 }

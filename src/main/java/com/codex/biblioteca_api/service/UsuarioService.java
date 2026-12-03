@@ -1,6 +1,5 @@
 package com.codex.biblioteca_api.service;
 
-import com.codex.biblioteca_api.dto.PedidoResumenResponse;
 import com.codex.biblioteca_api.dto.UsuarioCreateRequest;
 import com.codex.biblioteca_api.dto.UsuarioResponse;
 import com.codex.biblioteca_api.dto.UsuarioUpdateRequest;
@@ -8,26 +7,22 @@ import com.codex.biblioteca_api.exception.CorreoDuplicadoException;
 import com.codex.biblioteca_api.exception.RecursoNoEncontradoException;
 import com.codex.biblioteca_api.model.RolUsuario;
 import com.codex.biblioteca_api.model.Usuario;
-import com.codex.biblioteca_api.repository.PedidoUsuarioRepository;
 import com.codex.biblioteca_api.repository.UsuarioRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
-    private final PedidoUsuarioRepository pedidoRepository;
     private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarioRepository,
-                          PedidoUsuarioRepository pedidoRepository,
-                          PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
         this.usuarioRepository = usuarioRepository;
-        this.pedidoRepository = pedidoRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -39,7 +34,11 @@ public class UsuarioService {
         }
 
         Usuario u = new Usuario();
-        u.setRol(req.rol() != null ? req.rol() : RolUsuario.user);
+        if (req.rol() == null) {
+            u.setRol(RolUsuario.user);
+        } else {
+            u.setRol(req.rol());
+        }
         u.setNombres(req.nombres().trim());
         u.setApellidos(req.apellidos().trim());
         u.setCorreo(correo);
@@ -51,9 +50,14 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public List<UsuarioResponse> listarActivos() {
-        return usuarioRepository.findByActivoTrue().stream()
-                .map(UsuarioResponse::desde)
-                .toList();
+        List<Usuario> usuarios = usuarioRepository.findByActivoTrue();
+        List<UsuarioResponse> respuesta = new ArrayList<>();
+
+        for (Usuario usuario : usuarios) {
+            respuesta.add(UsuarioResponse.desde(usuario));
+        }
+
+        return respuesta;
     }
 
     @Transactional(readOnly = true)
@@ -85,14 +89,6 @@ public class UsuarioService {
     @Transactional
     public void desactivar(Long id) {
         buscar(id).setActivo(false);
-    }
-
-    @Transactional(readOnly = true)
-    public List<PedidoResumenResponse> pedidosDe(Long idUsuario) {
-        buscar(idUsuario); // lanza 404 si no existe
-        return pedidoRepository.findByUsuarioIdUsuarioOrderByFechaPedidoDesc(idUsuario).stream()
-                .map(PedidoResumenResponse::desde)
-                .toList();
     }
 
     private Usuario buscar(Long id) {

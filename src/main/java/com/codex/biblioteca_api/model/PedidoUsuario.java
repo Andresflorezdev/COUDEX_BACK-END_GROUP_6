@@ -25,7 +25,7 @@ public class PedidoUsuario {
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "estado", nullable = false)
-    private EstadoPedido estado = EstadoPedido.pendiente;
+    private EstadoPedido estado;
 
     @Column(name = "subtotal", nullable = false, precision = 10, scale = 2)
     private BigDecimal subtotal;
@@ -36,38 +36,92 @@ public class PedidoUsuario {
     @Column(name = "total", nullable = false, precision = 10, scale = 2)
     private BigDecimal total;
 
-    // Lado dueño de la relación: aquí está la FK id_usuario.
+    @Column(name = "id_usuario", nullable = false)
+    private Long idUsuario;
+
+    // La FK sigue gestionada por idUsuario; esta relación permite navegar desde Usuario.
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "id_usuario", nullable = false)
+    @JoinColumn(name = "id_usuario", insertable = false, updatable = false)
     private Usuario usuario;
 
-    @PrePersist
-    void antesDeGuardar() {
-        if (fechaPedido == null) {
-            fechaPedido = LocalDateTime.now();
-        }
+    public PedidoUsuario() {}
+
+    public PedidoUsuario(Long idPedido, Integer idDireccion, LocalDateTime fechaPedido, EstadoPedido estado, BigDecimal subtotal, BigDecimal costoEnvio, BigDecimal total, Long idUsuario) {
+        this.idPedido = idPedido;
+        this.idDireccion = idDireccion;
+        this.fechaPedido = fechaPedido;
+        this.estado = estado;
+        this.subtotal = subtotal;
+        this.costoEnvio = costoEnvio;
+        this.total = total;
+        this.idUsuario = idUsuario;
     }
 
-    // ---- Getters y setters ----
-    public Long getIdPedido() { return idPedido; }
+    public Long getIdPedido() {
+        return idPedido;
+    }
 
-    public Integer getIdDireccion() { return idDireccion; }
-    public void setIdDireccion(Integer idDireccion) { this.idDireccion = idDireccion; }
+    public void setIdPedido(Long idPedido) {
+        this.idPedido = idPedido;
+    }
 
-    public LocalDateTime getFechaPedido() { return fechaPedido; }
+    public Integer getIdDireccion() {
+        return idDireccion;
+    }
 
-    public EstadoPedido getEstado() { return estado; }
-    public void setEstado(EstadoPedido estado) { this.estado = estado; }
+    public void setIdDireccion(Integer idDireccion) {
+        this.idDireccion = idDireccion;
+    }
 
-    public BigDecimal getSubtotal() { return subtotal; }
-    public void setSubtotal(BigDecimal subtotal) { this.subtotal = subtotal; }
+    public LocalDateTime getFechaPedido() {
+        return fechaPedido;
+    }
 
-    public BigDecimal getCostoEnvio() { return costoEnvio; }
-    public void setCostoEnvio(BigDecimal costoEnvio) { this.costoEnvio = costoEnvio; }
+    public void setFechaPedido(LocalDateTime fechaPedido) {
+        this.fechaPedido = fechaPedido;
+    }
 
-    public BigDecimal getTotal() { return total; }
-    public void setTotal(BigDecimal total) { this.total = total; }
+    public EstadoPedido getEstado() {
+        return estado;
+    }
 
-    public Usuario getUsuario() { return usuario; }
-    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
+    public void setEstado(EstadoPedido estado) {
+        this.estado = estado;
+    }
+
+    public BigDecimal getSubtotal() {
+        return subtotal;
+    }
+
+    public void setSubtotal(BigDecimal subtotal) {
+        this.subtotal = subtotal;
+    }
+
+    public BigDecimal getCostoEnvio() {
+        return costoEnvio;
+    }
+
+    public void setCostoEnvio(BigDecimal costoEnvio) {
+        this.costoEnvio = costoEnvio;
+    }
+
+    public BigDecimal getTotal() {
+        return total;
+    }
+
+    public void setTotal(BigDecimal total) {
+        this.total = total;
+    }
+
+    public Long getIdUsuario() {
+        return idUsuario;
+    }
+
+    public void setIdUsuario(Long idUsuario) {
+        this.idUsuario = idUsuario;
+    }
+
+    public Usuario getUsuario() {
+        return usuario;
+    }
 }
