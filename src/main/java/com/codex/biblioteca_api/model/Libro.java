@@ -1,0 +1,104 @@
+package com.codex.biblioteca_api.model;
+
+import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+@Entity
+@Table(name = "libro")
+public class Libro {
+
+    // El id es un varchar(10) que asigna quien crea el libro (ej. "L001"),
+    // por eso NO lleva @GeneratedValue (a diferencia de Usuario o PedidoUsuario).
+    @Id
+    @Column(name = "id_libro", length = 10)
+    private String idLibro;
+
+    @Column(name = "titulo", nullable = false, length = 200)
+    private String titulo;
+
+    @Column(name = "autor", nullable = false, length = 150)
+    private String autor;
+
+    @Column(name = "descripcion", columnDefinition = "TEXT")
+    private String descripcion;
+
+    @Column(name = "editorial", length = 150)
+    private String editorial;
+
+    @Column(name = "fecha_publicacion")
+    private LocalDate fechaPublicacion;
+
+    // Mismo patrón que el rol de Usuario: enum de Java + ENUM nativo de PostgreSQL.
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "categoria", nullable = false)
+    private CategoriaLibro categoria;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "region", nullable = false)
+    private RegionLibro region;
+
+    // BigDecimal (y no double) para dinero: evita errores de redondeo.
+    @Column(name = "precio", nullable = false, precision = 10, scale = 2)
+    private BigDecimal precio;
+
+    @Column(name = "stock", nullable = false)
+    private Integer stock;
+
+    @Column(name = "imagen_url", columnDefinition = "TEXT")
+    private String imagenUrl;
+
+    @Column(name = "activo")
+    private Boolean activo = true;
+
+    @PrePersist
+    void antesDeGuardar() {
+        if (activo == null) {
+            activo = true;
+        }
+    }
+
+    public Libro() {}
+
+    // ---- Getters y setters ----
+    public String getIdLibro() { return idLibro; }
+    public void setIdLibro(String idLibro) { this.idLibro = idLibro; }
+
+    public String getTitulo() { return titulo; }
+    public void setTitulo(String titulo) { this.titulo = titulo; }
+
+    public String getAutor() { return autor; }
+    public void setAutor(String autor) { this.autor = autor; }
+
+    public String getDescripcion() { return descripcion; }
+    public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+
+    public String getEditorial() { return editorial; }
+    public void setEditorial(String editorial) { this.editorial = editorial; }
+
+    public LocalDate getFechaPublicacion() { return fechaPublicacion; }
+    public void setFechaPublicacion(LocalDate fechaPublicacion) { this.fechaPublicacion = fechaPublicacion; }
+
+    public CategoriaLibro getCategoria() { return categoria; }
+    public void setCategoria(CategoriaLibro categoria) { this.categoria = categoria; }
+
+    public RegionLibro getRegion() { return region; }
+    public void setRegion(RegionLibro region) { this.region = region; }
+
+    public BigDecimal getPrecio() { return precio; }
+    public void setPrecio(BigDecimal precio) { this.precio = precio; }
+
+    public Integer getStock() { return stock; }
+    public void setStock(Integer stock) { this.stock = stock; }
+
+    public String getImagenUrl() { return imagenUrl; }
+    public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }
+
+    public Boolean getActivo() { return activo; }
+    public void setActivo(Boolean activo) { this.activo = activo; }
+}
