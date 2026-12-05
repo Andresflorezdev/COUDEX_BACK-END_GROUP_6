@@ -9,9 +9,17 @@ import com.codex.biblioteca_api.model.RegionLibro;
 import com.codex.biblioteca_api.repository.LibroRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.time.LocalDate;
+import jakarta.persistence.criteria.Predicate;
 
 @Service
 @Transactional
@@ -48,36 +56,69 @@ public class LibroService {
     // Lista solo libros activos. Los filtros son opcionales:
     // categoria y region se filtran en la base de datos; "buscar" mira título o autor.
     @Transactional(readOnly = true)
-    public List<LibroResponseDTO> listar(CategoriaLibro categoria, RegionLibro region, String buscar) {
-        List<Libro> libros;
+    public Page<LibroResponseDTO> listar(CategoriaLibro categoria,
+                                         RegionLibro region,
+                                         String buscar,
+                                         BigDecimal precioMin,
+                                         BigDecimal precioMax,
+                                         int pagina,
+                                         int tamano,
+                                         boolean incluirInactivos,
+                                         boolean esAdmin) {
+        if (pagina < 0 || tamano < 1 || tamano > 100) {
+            throw new IllegalArgumentException("La página debe ser >= 0 y el tamaño debe estar entre 1 y 100");
+        }
+        if (precioMin != null && precioMin.compareTo(BigDecimal.ZERO) < 0
+                || precioMax != null && precioMax.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Los precios mínimos y máximos no pueden ser negativos");
+        }
+        if (precioMin != null && precioMax != null && precioMin.compareTo(precioMax) > 0) {
+            throw new IllegalArgumentException("El precio mínimo no puede superar al máximo");
+        }
 
-        if (categoria != null && region != null) {
-            libros = libroRepository.findByCategoriaAndRegionAndActivoTrue(categoria, region);
-        } else if (categoria != null) {
-            libros = libroRepository.findByCategoriaAndActivoTrue(categoria);
-        } else if (region != null) {
-            libros = libroRepository.findByRegionAndActivoTrue(region);
+        boolean verTodos = esAdmin && incluirInactivos;
+        String texto;
+        if (buscar == null) {
+            texto = "";
         } else {
-            libros = libroRepository.findByActivoTrue();
+            texto = buscar.trim().toLowerCase();
         }
-
-        String texto = (buscar == null) ? "" : buscar.trim().toLowerCase();
-
-        List<LibroResponseDTO> respuesta = new ArrayList<>();
-        for (Libro libro : libros) {
-            boolean coincide = texto.isEmpty()
-                    || libro.getTitulo().toLowerCase().contains(texto)
-                    || libro.getAutor().toLowerCase().contains(texto);
-            if (coincide) {
-                respuesta.add(mapearEntidadAResponse(libro));
+        Specification<Libro> filtros = (root, query, criteriaBuilder) -> {
+            List<Predicate> condiciones = new ArrayList<>();
+            if (!verTodos) {
+                condiciones.add(criteriaBuilder.isTrue(root.get("activo")));
             }
-        }
-        return respuesta;
+            if (categoria != null) {
+                condiciones.add(criteriaBuilder.equal(root.get("categoria"), categoria));
+            }
+            if (region != null) {
+                condiciones.add(criteriaBuilder.equal(root.get("region"), region));
+            }
+            if (precioMin != null) {
+                condiciones.add(criteriaBuilder.greaterThanOrEqualTo(root.<BigDecimal>get("precio"), precioMin));
+            }
+            if (precioMax != null) {
+                condiciones.add(criteriaBuilder.lessThanOrEqualTo(root.<BigDecimal>get("precio"), precioMax));
+            }
+            if (!texto.isBlank()) {
+                String patron = "%" + texto + "%";
+                condiciones.add(criteriaBuilder.or(
+                        criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("titulo")), patron),
+                        criteriaBuilder.like(criteriaBuilder.lower(root.<String>get("autor")), patron)));
+            }
+            return criteriaBuilder.and(condiciones.toArray(new Predicate[0]));
+        };
+        Pageable pageable = PageRequest.of(pagina, tamano, Sort.by("titulo").ascending());
+        return libroRepository.findAll(filtros, pageable).map(this::mapearEntidadAResponse);
     }
 
     @Transactional(readOnly = true)
-    public LibroResponseDTO obtenerPorId(String id) {
-        return mapearEntidadAResponse(buscarEntidadPorId(id));
+    public LibroResponseDTO obtenerPorId(String id, boolean esAdmin) {
+        Libro libro = buscarEntidadPorId(id);
+        if (!esAdmin && Boolean.FALSE.equals(libro.getActivo())) {
+            throw new RecursoNoEncontradoException("Libro no encontrado con id: " + id);
+        }
+        return mapearEntidadAResponse(libro);
     }
 
     public LibroResponseDTO actualizar(String id, LibroRequestDTO requestDTO) {
@@ -85,6 +126,12 @@ public class LibroService {
         mapearRequestAEntidad(requestDTO, libro);
         Libro guardado = libroRepository.save(libro);
         return mapearEntidadAResponse(guardado);
+    }
+
+    public LibroResponseDTO activar(String id) {
+        Libro libro = buscarEntidadPorId(id);
+        libro.setActivo(true);
+        return mapearEntidadAResponse(libroRepository.save(libro));
     }
 
     // Borrado lógico: el libro queda con activo = false en vez de borrarse.
@@ -107,7 +154,14 @@ public class LibroService {
         libro.setAutor(dto.getAutor());
         libro.setDescripcion(dto.getDescripcion());
         libro.setEditorial(dto.getEditorial());
-        libro.setFechaPublicacion(dto.getFechaPublicacion());
+        libro.setFormato(dto.getFormato());
+        libro.setPaginas(dto.getPaginas());
+        libro.setIdioma(dto.getIdioma());
+        if (dto.getFechaPublicacion() != null) {
+            libro.setFechaPublicacion(dto.getFechaPublicacion());
+        } else if (dto.getAnio() != null) {
+            libro.setFechaPublicacion(LocalDate.of(dto.getAnio(), 1, 1));
+        }
         libro.setCategoria(dto.getCategoria());
         libro.setRegion(dto.getRegion());
         libro.setPrecio(dto.getPrecio());
@@ -125,7 +179,13 @@ public class LibroService {
         dto.setAutor(libro.getAutor());
         dto.setDescripcion(libro.getDescripcion());
         dto.setEditorial(libro.getEditorial());
+        dto.setFormato(libro.getFormato());
+        dto.setPaginas(libro.getPaginas());
+        dto.setIdioma(libro.getIdioma());
         dto.setFechaPublicacion(libro.getFechaPublicacion());
+        if (libro.getFechaPublicacion() != null) {
+            dto.setAnio(libro.getFechaPublicacion().getYear());
+        }
         dto.setCategoria(libro.getCategoria());
         dto.setRegion(libro.getRegion());
         dto.setPrecio(libro.getPrecio());

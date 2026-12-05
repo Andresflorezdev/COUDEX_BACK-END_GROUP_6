@@ -2,7 +2,9 @@ package com.codex.biblioteca_api.dto;
 
 import com.codex.biblioteca_api.model.CategoriaLibro;
 import com.codex.biblioteca_api.model.RegionLibro;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -30,6 +32,19 @@ public class LibroRequestDTO {
 
     @Size(max = 150, message = "La editorial no puede superar 150 caracteres")
     private String editorial;
+
+    @Size(max = 80, message = "El formato no puede superar 80 caracteres")
+    private String formato;
+
+    @Min(value = 1, message = "El número de páginas debe ser mayor que cero")
+    private Integer paginas;
+
+    @Size(max = 60, message = "El idioma no puede superar 60 caracteres")
+    private String idioma;
+
+    @Min(value = 1000, message = "El año debe ser válido")
+    @Max(value = 9999, message = "El año debe ser válido")
+    private Integer anio;
 
     private LocalDate fechaPublicacion;
 
@@ -67,6 +82,20 @@ public class LibroRequestDTO {
 
     public String getEditorial() { return editorial; }
     public void setEditorial(String editorial) { this.editorial = editorial; }
+
+    public String getFormato() { return formato; }
+    public void setFormato(String formato) { this.formato = formato; }
+
+    public Integer getPaginas() { return paginas; }
+    public void setPaginas(Integer paginas) { this.paginas = paginas; }
+
+    public String getIdioma() { return idioma; }
+    public void setIdioma(String idioma) { this.idioma = idioma; }
+
+    @JsonProperty("año")
+    public Integer getAnio() { return anio; }
+    @JsonProperty("año")
+    public void setAnio(Integer anio) { this.anio = anio; }
 
     public LocalDate getFechaPublicacion() { return fechaPublicacion; }
     public void setFechaPublicacion(LocalDate fechaPublicacion) { this.fechaPublicacion = fechaPublicacion; }

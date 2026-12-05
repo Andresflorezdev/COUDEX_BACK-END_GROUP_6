@@ -29,6 +29,15 @@ public class Libro {
     @Column(name = "editorial", length = 150)
     private String editorial;
 
+    @Column(name = "formato", length = 80)
+    private String formato;
+
+    @Column(name = "paginas")
+    private Integer paginas;
+
+    @Column(name = "idioma", length = 60)
+    private String idioma;
+
     @Column(name = "fecha_publicacion")
     private LocalDate fechaPublicacion;
 
@@ -80,6 +89,15 @@ public class Libro {
 
     public String getEditorial() { return editorial; }
     public void setEditorial(String editorial) { this.editorial = editorial; }
+
+    public String getFormato() { return formato; }
+    public void setFormato(String formato) { this.formato = formato; }
+
+    public Integer getPaginas() { return paginas; }
+    public void setPaginas(Integer paginas) { this.paginas = paginas; }
+
+    public String getIdioma() { return idioma; }
+    public void setIdioma(String idioma) { this.idioma = idioma; }
 
     public LocalDate getFechaPublicacion() { return fechaPublicacion; }
     public void setFechaPublicacion(LocalDate fechaPublicacion) { this.fechaPublicacion = fechaPublicacion; }

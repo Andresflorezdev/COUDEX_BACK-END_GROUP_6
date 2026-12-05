@@ -1,17 +1,23 @@
 package com.codex.biblioteca_api.controller;
 
+import com.codex.biblioteca_api.config.auth.JwtUtils;
 import com.codex.biblioteca_api.dto.LibroRequestDTO;
 import com.codex.biblioteca_api.dto.LibroResponseDTO;
 import com.codex.biblioteca_api.model.CategoriaLibro;
 import com.codex.biblioteca_api.model.RegionLibro;
 import com.codex.biblioteca_api.service.LibroService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import java.math.BigDecimal;
+import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 
 @RestController
 @RequestMapping("/api/libros")
@@ -24,40 +30,56 @@ public class LibroController {
         this.libroService = libroService;
     }
 
-    // POST /api/libros  -> 201 Created
     @PostMapping
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Crea un libro (requiere rol admin)")
     public ResponseEntity<LibroResponseDTO> crear(@Valid @RequestBody LibroRequestDTO requestDTO) {
         LibroResponseDTO creado = libroService.crear(requestDTO);
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
-    // GET /api/libros                       -> todos los activos
-    // GET /api/libros?categoria=Realismo_mágico
-    // GET /api/libros?region=Caribe
-    // GET /api/libros?buscar=garcía         -> busca en título o autor
     @GetMapping
-    public ResponseEntity<List<LibroResponseDTO>> listar(
+    @Operation(summary = "Público: lista libros activos con filtros opcionales; admin puede incluir inactivos")
+    public ResponseEntity<Page<LibroResponseDTO>> listar(
             @RequestParam(required = false) CategoriaLibro categoria,
             @RequestParam(required = false) RegionLibro region,
-            @RequestParam(required = false) String buscar) {
-        return ResponseEntity.ok(libroService.listar(categoria, region, buscar));
+            @RequestParam(required = false) String buscar,
+            @RequestParam(required = false) BigDecimal precioMin,
+            @RequestParam(required = false) BigDecimal precioMax,
+            @RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "8") int tamano,
+            @RequestParam(defaultValue = "false") boolean incluirInactivos,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(libroService.listar(
+                categoria, region, buscar, precioMin, precioMax, pagina, tamano,
+                incluirInactivos, JwtUtils.esAdmin(jwt)));
     }
 
-    // GET /api/libros/{id}  -> 200 o 404
     @GetMapping("/{id}")
-    public ResponseEntity<LibroResponseDTO> obtenerPorId(@PathVariable String id) {
-        return ResponseEntity.ok(libroService.obtenerPorId(id));
+    @Operation(summary = "Público: obtiene un libro por id")
+    public ResponseEntity<LibroResponseDTO> obtenerPorId(@PathVariable String id,
+                                                         @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(libroService.obtenerPorId(id, JwtUtils.esAdmin(jwt)));
     }
 
-    // PUT /api/libros/{id}  -> 200 o 404
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Actualiza un libro (requiere rol admin)")
     public ResponseEntity<LibroResponseDTO> actualizar(@PathVariable String id,
                                                        @Valid @RequestBody LibroRequestDTO requestDTO) {
         return ResponseEntity.ok(libroService.actualizar(id, requestDTO));
     }
 
-    // DELETE /api/libros/{id}  -> 204 (borrado lógico: activo = false) o 404
+    @PatchMapping("/{id}/activar")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Reactiva un libro (requiere rol admin)")
+    public ResponseEntity<LibroResponseDTO> activar(@PathVariable String id) {
+        return ResponseEntity.ok(libroService.activar(id));
+    }
+
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Desactiva un libro con borrado lógico (requiere rol admin)")
     public ResponseEntity<Void> eliminar(@PathVariable String id) {
         libroService.eliminar(id);
         return ResponseEntity.noContent().build();
