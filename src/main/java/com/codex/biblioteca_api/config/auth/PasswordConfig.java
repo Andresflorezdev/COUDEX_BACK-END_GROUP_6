@@ -1,4 +1,4 @@
-package com.codex.biblioteca_api.auth;
+package com.codex.biblioteca_api.config.auth;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
