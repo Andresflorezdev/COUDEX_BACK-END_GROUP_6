@@ -1,12 +1,18 @@
 package com.codex.biblioteca_api.controller;
 
+import com.codex.biblioteca_api.config.auth.JwtUtils;
 import com.codex.biblioteca_api.dto.PedidoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoResponseDTO;
 import com.codex.biblioteca_api.model.EstadoPedido;
 import com.codex.biblioteca_api.service.PedidoUsuarioService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,27 +29,42 @@ public class PedidoUsuarioController {
     }
 
     @PostMapping
-    public ResponseEntity<PedidoResponseDTO> crear(@RequestBody PedidoRequestDTO requestDTO) {
-        PedidoResponseDTO creado = pedidoService.crear(requestDTO);
+    @Operation(summary = "Crea un pedido (requiere sesión; user para sí mismo, admin para cualquier usuario)")
+    public ResponseEntity<PedidoResponseDTO> crear(@Valid @RequestBody PedidoRequestDTO requestDTO,
+                                                   @AuthenticationPrincipal Jwt jwt) {
+        PedidoResponseDTO creado = pedidoService.crear(
+                requestDTO, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt));
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
     @GetMapping
-    public ResponseEntity<List<PedidoResponseDTO>> listar( @RequestParam(required = false) Long idUsuario, @RequestParam(required = false) EstadoPedido estado) {
-        return ResponseEntity.ok(pedidoService.listarTodos(idUsuario, estado));
+    @Operation(summary = "Lista pedidos (requiere sesión; user ve los propios, admin ve todos y puede filtrar)")
+    public ResponseEntity<List<PedidoResponseDTO>> listar(@RequestParam(required = false) Long idUsuario,
+                                                          @RequestParam(required = false) EstadoPedido estado,
+                                                          @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(pedidoService.listarTodos(
+                idUsuario, estado, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<PedidoResponseDTO> obtenerPorId(@PathVariable Long id) {
-        return ResponseEntity.ok(pedidoService.obtenerPorId(id));
+    @Operation(summary = "Obtiene un pedido (requiere sesión; propio o cualquiera si es admin)")
+    public ResponseEntity<PedidoResponseDTO> obtenerPorId(@PathVariable Long id,
+                                                          @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(pedidoService.obtenerPorId(
+                id, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<PedidoResponseDTO> actualizar(@PathVariable Long id, @RequestBody PedidoRequestDTO requestDTO) {
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Actualiza un pedido (requiere rol admin)")
+    public ResponseEntity<PedidoResponseDTO> actualizar(@PathVariable Long id,
+                                                        @Valid @RequestBody PedidoRequestDTO requestDTO) {
         return ResponseEntity.ok(pedidoService.actualizar(id, requestDTO));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Elimina un pedido (requiere rol admin)")
     public ResponseEntity<Void> eliminar(@PathVariable Long id) {
         pedidoService.eliminar(id);
         return ResponseEntity.noContent().build();
