@@ -1,12 +1,17 @@
 package com.codex.biblioteca_api.controller;
 
-import com.codex.biblioteca_api.dto.UsuarioCreateRequest;
+import com.codex.biblioteca_api.config.auth.JwtUtils;
+import com.codex.biblioteca_api.dto.CambiarPasswordRequest;
 import com.codex.biblioteca_api.dto.UsuarioResponse;
 import com.codex.biblioteca_api.dto.UsuarioUpdateRequest;
 import com.codex.biblioteca_api.service.UsuarioService;
-import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,31 +27,47 @@ public class UsuarioController {
         this.usuarioService = usuarioService;
     }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioResponse crear(@Valid @RequestBody UsuarioCreateRequest req) {
-        return usuarioService.crear(req);
-    }
-
     @GetMapping
-    public List<UsuarioResponse> listar() {
-        return usuarioService.listarActivos();
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Lista usuarios (requiere rol admin)")
+    public List<UsuarioResponse> listar(@RequestParam(required = false) Boolean activo) {
+        return usuarioService.listar(activo);
     }
 
     @GetMapping("/{id}")
-    public UsuarioResponse obtener(@PathVariable Long id) {
-        return usuarioService.obtener(id);
+    @Operation(summary = "Obtiene un usuario por id (requiere sesión; cuenta propia o cualquier usuario si es admin)")
+    public UsuarioResponse obtener(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return usuarioService.obtener(id, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt));
     }
 
     @PutMapping("/{id}")
+    @Operation(summary = "Actualiza datos de usuario (requiere sesión; cuenta propia o cualquier usuario si es admin)")
     public UsuarioResponse actualizar(@PathVariable Long id,
-                                      @Valid @RequestBody UsuarioUpdateRequest req) {
-        return usuarioService.actualizar(id, req);
+                                      @Valid @RequestBody UsuarioUpdateRequest req,
+                                      @AuthenticationPrincipal Jwt jwt) {
+        return usuarioService.actualizar(id, req, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt));
+    }
+
+    @PatchMapping("/{id}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Cambia la contraseña (requiere sesión; cuenta propia o cualquier usuario si es admin)")
+    public void cambiarPassword(@PathVariable Long id,
+                                @Valid @RequestBody CambiarPasswordRequest req,
+                                @AuthenticationPrincipal Jwt jwt) {
+        usuarioService.cambiarPassword(id, req, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt));
+    }
+
+    @PatchMapping("/{id}/activar")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Activa la cuenta de un usuario (solo admin)")
+    public UsuarioResponse activar(@PathVariable Long id) {
+        return usuarioService.activar(id);
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void desactivar(@PathVariable Long id) {
-        usuarioService.desactivar(id);
+    @Operation(summary = "Desactiva la cuenta propia (requiere sesión)")
+    public void desactivar(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        usuarioService.desactivar(id, JwtUtils.obtenerIdUsuario(jwt), false);
     }
 }

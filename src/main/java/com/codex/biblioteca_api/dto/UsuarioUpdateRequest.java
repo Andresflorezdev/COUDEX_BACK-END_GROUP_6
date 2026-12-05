@@ -11,5 +11,5 @@ public record UsuarioUpdateRequest(
         @NotBlank @Size(max = 100) String nombres,
         @NotBlank @Size(max = 100) String apellidos,
         @NotBlank @Email @Size(max = 100) String correo,
-        @Pattern(regexp = "^\\d{10}$", message = "El teléfono debe tener 10 dígitos") String telefono
+        @Pattern(regexp = "^(\\d{10})?$", message = "El teléfono debe tener 10 dígitos") String telefono
 ) {}

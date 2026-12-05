@@ -1,13 +1,13 @@
 package com.codex.biblioteca_api.service;
 
-import com.codex.biblioteca_api.dto.UsuarioCreateRequest;
+import com.codex.biblioteca_api.dto.CambiarPasswordRequest;
 import com.codex.biblioteca_api.dto.UsuarioResponse;
 import com.codex.biblioteca_api.dto.UsuarioUpdateRequest;
 import com.codex.biblioteca_api.exception.CorreoDuplicadoException;
 import com.codex.biblioteca_api.exception.RecursoNoEncontradoException;
-import com.codex.biblioteca_api.model.RolUsuario;
 import com.codex.biblioteca_api.model.Usuario;
 import com.codex.biblioteca_api.repository.UsuarioRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,47 +26,31 @@ public class UsuarioService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    @Transactional
-    public UsuarioResponse crear(UsuarioCreateRequest req) {
-        String correo = req.correo().trim().toLowerCase();
-        if (usuarioRepository.existsByCorreo(correo)) {
-            throw new CorreoDuplicadoException(correo);
-        }
-
-        Usuario u = new Usuario();
-        if (req.rol() == null) {
-            u.setRol(RolUsuario.user);
-        } else {
-            u.setRol(req.rol());
-        }
-        u.setNombres(req.nombres().trim());
-        u.setApellidos(req.apellidos().trim());
-        u.setCorreo(correo);
-        u.setTelefono(req.telefono());
-        u.setPassword(passwordEncoder.encode(req.password())); // nunca en texto plano
-
-        return UsuarioResponse.desde(usuarioRepository.save(u));
-    }
-
     @Transactional(readOnly = true)
-    public List<UsuarioResponse> listarActivos() {
-        List<Usuario> usuarios = usuarioRepository.findByActivoTrue();
-        List<UsuarioResponse> respuesta = new ArrayList<>();
+    public List<UsuarioResponse> listar(Boolean activo) {
+        List<Usuario> usuarios;
+        if (activo == null) {
+            usuarios = usuarioRepository.findAll();
+        } else {
+            usuarios = usuarioRepository.findByActivo(activo);
+        }
 
+        List<UsuarioResponse> respuesta = new ArrayList<>();
         for (Usuario usuario : usuarios) {
             respuesta.add(UsuarioResponse.desde(usuario));
         }
-
         return respuesta;
     }
 
     @Transactional(readOnly = true)
-    public UsuarioResponse obtener(Long id) {
+    public UsuarioResponse obtener(Long id, Long callerId, boolean esAdmin) {
+        validarAcceso(id, callerId, esAdmin);
         return UsuarioResponse.desde(buscar(id));
     }
 
     @Transactional
-    public UsuarioResponse actualizar(Long id, UsuarioUpdateRequest req) {
+    public UsuarioResponse actualizar(Long id, UsuarioUpdateRequest req, Long callerId, boolean esAdmin) {
+        validarAcceso(id, callerId, esAdmin);
         Usuario u = buscar(id);
 
         String correo = req.correo().trim().toLowerCase();
@@ -74,21 +58,49 @@ public class UsuarioService {
             throw new CorreoDuplicadoException(correo);
         }
 
-        if (req.rol() != null) {
-            u.setRol(req.rol());
-        }
+        // El rol no se modifica desde endpoints para mantener la asignación de admin solo en BD.
         u.setNombres(req.nombres().trim());
         u.setApellidos(req.apellidos().trim());
         u.setCorreo(correo);
-        u.setTelefono(req.telefono());
+        u.setTelefono(normalizarTelefono(req.telefono()));
 
-        return UsuarioResponse.desde(u); // JPA guarda el cambio al cerrar la transacción
+        return UsuarioResponse.desde(u);
+    }
+
+    @Transactional
+    public void cambiarPassword(Long id, CambiarPasswordRequest req, Long callerId, boolean esAdmin) {
+        validarAcceso(id, callerId, esAdmin);
+        Usuario u = buscar(id);
+        u.setPassword(passwordEncoder.encode(req.passwordNueva()));
+    }
+
+    @Transactional
+    public UsuarioResponse activar(Long id) {
+        Usuario u = buscar(id);
+        u.setActivo(true);
+        return UsuarioResponse.desde(u);
     }
 
     /** Borrado lógico: se conserva el historial de pedidos del usuario. */
     @Transactional
-    public void desactivar(Long id) {
-        buscar(id).setActivo(false);
+    public UsuarioResponse desactivar(Long id, Long callerId, boolean esAdmin) {
+        validarAcceso(id, callerId, esAdmin);
+        Usuario u = buscar(id);
+        u.setActivo(false);
+        return UsuarioResponse.desde(u);
+    }
+
+    private void validarAcceso(Long idObjetivo, Long callerId, boolean esAdmin) {
+        if (!esAdmin && !idObjetivo.equals(callerId)) {
+            throw new AccessDeniedException("No tienes permisos para acceder o modificar otro usuario");
+        }
+    }
+
+    private String normalizarTelefono(String telefono) {
+        if (telefono == null || telefono.isBlank()) {
+            return null;
+        }
+        return telefono.trim();
     }
 
     private Usuario buscar(Long id) {
