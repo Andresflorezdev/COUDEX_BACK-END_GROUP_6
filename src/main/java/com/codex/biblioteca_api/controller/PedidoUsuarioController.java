@@ -29,11 +29,10 @@ public class PedidoUsuarioController {
     }
 
     @PostMapping
-    @Operation(summary = "Crea un pedido (requiere sesión; user para sí mismo, admin para cualquier usuario)")
+    @Operation(summary = "Crea un pedido para el usuario autenticado")
     public ResponseEntity<PedidoResponseDTO> crear(@Valid @RequestBody PedidoRequestDTO requestDTO,
                                                    @AuthenticationPrincipal Jwt jwt) {
-        PedidoResponseDTO creado = pedidoService.crear(
-                requestDTO, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt));
+        PedidoResponseDTO creado = pedidoService.crear(requestDTO, JwtUtils.obtenerIdUsuario(jwt));
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 

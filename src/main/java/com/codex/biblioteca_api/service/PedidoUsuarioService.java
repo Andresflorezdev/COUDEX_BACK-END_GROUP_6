@@ -38,26 +38,20 @@ public class PedidoUsuarioService {
         this.libroRepository = libroRepository;
     }
 
-    public PedidoResponseDTO crear(PedidoRequestDTO requestDTO, Long callerId, boolean esAdmin) {
+    public PedidoResponseDTO crear(PedidoRequestDTO requestDTO, Long callerId) {
         if (requestDTO == null || requestDTO.getProductos() == null || requestDTO.getProductos().isEmpty()) {
             throw new IllegalArgumentException("El pedido debe incluir al menos un producto");
         }
         BigDecimal subtotal = calcularSubtotalYValidarProductos(requestDTO.getProductos());
 
-        Long idUsuarioObjetivo;
-        if (esAdmin) {
-            idUsuarioObjetivo = requestDTO.getIdUsuario();
-        } else {
-            idUsuarioObjetivo = callerId;
+        if (callerId == null) {
+            throw new IllegalArgumentException("No se pudo identificar al usuario autenticado");
         }
-        if (idUsuarioObjetivo == null) {
-            throw new IllegalArgumentException("El campo idUsuario es obligatorio");
-        }
-        validarUsuarioExiste(idUsuarioObjetivo);
+        validarUsuarioExiste(callerId);
 
         PedidoUsuario pedido = new PedidoUsuario();
         pedido.setIdDireccion(requestDTO.getIdDireccion());
-        pedido.setIdUsuario(idUsuarioObjetivo);
+        pedido.setIdUsuario(callerId);
         pedido.setEstado(EstadoPedido.pendiente);
         pedido.setFechaPedido(LocalDateTime.now());
         pedido.setSubtotal(subtotal);
@@ -114,14 +108,6 @@ public class PedidoUsuarioService {
         validarMontosActualizacion(requestDTO);
         PedidoUsuario pedido = buscarEntidadPorId(id);
 
-        Long idUsuarioObjetivo;
-        if (requestDTO.getIdUsuario() != null) {
-            idUsuarioObjetivo = requestDTO.getIdUsuario();
-        } else {
-            idUsuarioObjetivo = pedido.getIdUsuario();
-        }
-        validarUsuarioExiste(idUsuarioObjetivo);
-
         EstadoPedido estadoFinal;
         if (requestDTO.getEstado() != null) {
             estadoFinal = requestDTO.getEstado();
@@ -138,7 +124,6 @@ public class PedidoUsuarioService {
         }
 
         mapearRequestAEntidad(requestDTO, pedido);
-        pedido.setIdUsuario(idUsuarioObjetivo);
         pedido.setEstado(estadoFinal);
         pedido.setFechaPedido(fechaFinal);
         pedido.setTotal(calcularTotal(pedido.getSubtotal(), pedido.getCostoEnvio()));
@@ -222,7 +207,6 @@ public class PedidoUsuarioService {
         destino.setEstado(requestDTO.getEstado());
         destino.setSubtotal(requestDTO.getSubtotal());
         destino.setCostoEnvio(requestDTO.getCostoEnvio());
-        destino.setIdUsuario(requestDTO.getIdUsuario());
     }
 
     private PedidoResponseDTO mapearEntidadAResponse(PedidoUsuario entidad) {

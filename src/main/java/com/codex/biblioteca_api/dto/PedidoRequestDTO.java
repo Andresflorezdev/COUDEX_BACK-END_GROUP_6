@@ -20,8 +20,6 @@ public class PedidoRequestDTO {
     @DecimalMin(value = "0.0", message = "El costo de envío no puede ser negativo")
     private BigDecimal costoEnvio;
 
-    private Long idUsuario;
-
     @Valid
     private List<PedidoProductoRequestDTO> productos;
 
@@ -65,14 +63,6 @@ public class PedidoRequestDTO {
 
     public void setCostoEnvio(BigDecimal costoEnvio) {
         this.costoEnvio = costoEnvio;
-    }
-
-    public Long getIdUsuario() {
-        return idUsuario;
-    }
-
-    public void setIdUsuario(Long idUsuario) {
-        this.idUsuario = idUsuario;
     }
 
     public List<PedidoProductoRequestDTO> getProductos() {

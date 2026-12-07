@@ -122,7 +122,6 @@ erDiagram
     │   │   ├── dto
     │   │   │   ├── PedidoRequestDTO.java
     │   │   │   ├── PedidoResponseDTO.java
-    │   │   │   ├── UsuarioCreateRequest.java
     │   │   │   ├── UsuarioResponse.java
     │   │   │   └── UsuarioUpdateRequest.java
     │   │   ├── exception
@@ -153,9 +152,7 @@ erDiagram
 - JDK 25.
 - PostgreSQL con la base de datos y el esquema creados.
 
-La conexión usa las variables `DB_URL`, `DB_USERNAME` y `DB_PASSWORD`. Para crear la configuración local, duplica `.env.example` en la raíz del proyecto y nombra la copia `.env`. Reemplaza el valor de ejemplo de `DB_PASSWORD` por la contraseña local vigente de PostgreSQL. La aplicación carga `.env` y `.gitignore` lo excluye del repositorio; conserva `.env.example` sin contraseñas reales.
-
-Hibernate usa `ddl-auto=validate`, por lo que valida el esquema existente y no lo crea ni modifica.
+La configuración usa las variables `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRETO` y `JWT_MINUTOS`. Para crear la configuración local, duplica `.env.example` en la raíz del proyecto y nombra la copia `.env`. Completa `DB_PASSWORD` con la contraseña local de PostgreSQL y `JWT_SECRETO` con una clave aleatoria de al menos 32 caracteres. La aplicación carga `.env` y `.gitignore` lo excluye del repositorio; conserva `.env.example` sin credenciales reales.
 
 
 La API queda disponible en `http://localhost:8080`.
@@ -169,26 +166,57 @@ La API queda disponible en `http://localhost:8080`.
 
 ## Endpoints
 
+### Autenticación
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `POST` | `/api/auth/registro` | Público: registrar una cuenta |
+| `POST` | `/api/auth/login` | Público: iniciar sesión y obtener un JWT |
+| `POST` | `/api/auth/recuperar-password` | Público: actualizar contraseña con el correo de la cuenta |
+| `GET` | `/api/auth/me` | Obtener el perfil (requiere sesión) |
+
+### Libros
+
+| Método | Ruta | Descripción |
+| --- | --- | --- |
+| `GET` | `/api/libros` | Público: listar con filtros opcionales y paginación |
+| `GET` | `/api/libros/{id}` | Público: obtener un libro |
+| `POST` | `/api/libros` | Crear un libro (requiere rol admin) |
+| `PUT` | `/api/libros/{id}` | Actualizar un libro (requiere rol admin) |
+| `PATCH` | `/api/libros/{id}/activar` | Reactivar un libro (requiere rol admin) |
+| `DELETE` | `/api/libros/{id}` | Desactivar un libro (requiere rol admin) |
+
+El listado acepta `buscar`, `categoria`, `region`, `precioMin`, `precioMax`, `pagina` (desde 0) y `tamano` (8 por defecto, máximo 100). La respuesta paginada contiene los libros en `content` y metadatos como `totalElements` y `totalPages`.
+
+Los campos de administración `formato`, `paginas` e `idioma` se agregan al esquema desde el modelo JPA al iniciar la aplicación. La API usa `año` en el JSON y lo mapea a la columna existente `fecha_publicacion`.
+
 ### Pedidos
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `POST` | `/api/pedidos` | Crear un pedido |
-| `GET` | `/api/pedidos` | Listar pedidos y aplicar filtros opcionales |
-| `GET` | `/api/pedidos/{id}` | Obtener un pedido |
-| `PUT` | `/api/pedidos/{id}` | Actualizar un pedido |
-| `DELETE` | `/api/pedidos/{id}` | Eliminar un pedido |
+| `POST` | `/api/pedidos` | Crear un pedido para el usuario autenticado (requiere sesión) |
+| `GET` | `/api/pedidos` | Listar pedidos (requiere sesión; user ve los propios, admin puede filtrar todos) |
+| `GET` | `/api/pedidos/{id}` | Obtener un pedido (requiere sesión; propio o cualquier usuario si es admin) |
+| `PUT` | `/api/pedidos/{id}` | Actualizar un pedido (requiere rol admin) |
+| `DELETE` | `/api/pedidos/{id}` | Eliminar un pedido (requiere rol admin) |
+
+Al crear un pedido se envían `productos` como una lista de `{ "idLibro": "L001", "cantidad": 2 }`. No se envía `idUsuario`: el backend lo obtiene del token de sesión. El backend calcula el subtotal con el precio actual y valida que el libro esté activo y tenga stock. El costo de envío queda en cero hasta definir una regla. La persistencia de las líneas del pedido queda pendiente de la integración de `detalle_pedido`.
 
 
 ### Usuarios
 
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| `POST` | `/api/usuarios` | Crear un usuario |
-| `GET` | `/api/usuarios` | Listar usuarios activos |
-| `GET` | `/api/usuarios/{id}` | Obtener un usuario |
-| `PUT` | `/api/usuarios/{id}` | Actualizar un usuario |
-| `DELETE` | `/api/usuarios/{id}` | Desactivar un usuario |
+| `GET` | `/api/usuarios` | Listar usuarios (requiere rol admin) |
+| `GET` | `/api/usuarios/{id}` | Obtener usuario (requiere sesión; propio o cualquiera si es admin) |
+| `PUT` | `/api/usuarios/{id}` | Actualizar usuario (requiere sesión; propio o cualquiera si es admin) |
+| `PATCH` | `/api/usuarios/{id}/password` | Cambiar contraseña (requiere sesión; propia cuenta o admin) |
+| `PATCH` | `/api/usuarios/{id}/activar` | Activar cuenta (requiere rol admin) |
+| `DELETE` | `/api/usuarios/{id}` | Desactivar la cuenta propia (requiere sesión) |
+
+La actualización de usuario recibe nombres, apellidos, correo y teléfono. No recibe `rol`; los roles se asignan directamente en la base de datos. El registro público crea las cuentas con rol `user`.
+
+Con sesión, el usuario cambia su contraseña desde `/api/usuarios/{id}/password` y envía `passwordNueva` junto con `confirmarPassword`, sin ingresar la contraseña anterior. Sin sesión, `/api/auth/recuperar-password` recibe `correo`, `passwordNueva` y `confirmarPassword`; responde con el mismo mensaje exista o no una cuenta para ese correo. Este flujo académico no verifica la identidad antes de cambiar la contraseña.
 
 ## Equipo Coudex
 
