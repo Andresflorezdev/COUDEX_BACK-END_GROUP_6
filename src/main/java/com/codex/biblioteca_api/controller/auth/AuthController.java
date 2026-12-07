@@ -2,6 +2,7 @@ package com.codex.biblioteca_api.controller.auth;
 
 import com.codex.biblioteca_api.dto.auth.AuthUsuarioResponse;
 import com.codex.biblioteca_api.dto.auth.LoginRequest;
+import com.codex.biblioteca_api.dto.auth.RecuperarPasswordRequest;
 import com.codex.biblioteca_api.dto.auth.RegistroRequest;
 import com.codex.biblioteca_api.dto.auth.TokenResponse;
 import com.codex.biblioteca_api.model.Usuario;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -42,6 +45,15 @@ public class AuthController {
     public ResponseEntity<TokenResponse> login(@Valid @RequestBody LoginRequest request) {
         String token = authService.login(request);
         return ResponseEntity.ok(new TokenResponse(token));
+    }
+
+    @PostMapping("/recuperar-password")
+    @Operation(summary = "Recupera la contraseña usando el correo asociado a la cuenta (público)")
+    public ResponseEntity<Map<String, String>> recuperarPassword(
+            @Valid @RequestBody RecuperarPasswordRequest request) {
+        authService.recuperarPassword(request);
+        return ResponseEntity.accepted().body(Map.of(
+                "message", "Si la solicitud corresponde a una cuenta, se procesó correctamente"));
     }
 
     @GetMapping("/me")

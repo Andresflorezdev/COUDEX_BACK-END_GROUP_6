@@ -70,6 +70,7 @@ public class UsuarioService {
     @Transactional
     public void cambiarPassword(Long id, CambiarPasswordRequest req, Long callerId, boolean esAdmin) {
         validarAcceso(id, callerId, esAdmin);
+        validarConfirmacionPassword(req.passwordNueva(), req.confirmarPassword());
         Usuario u = buscar(id);
         u.setPassword(passwordEncoder.encode(req.passwordNueva()));
     }
@@ -101,6 +102,12 @@ public class UsuarioService {
             return null;
         }
         return telefono.trim();
+    }
+
+    private void validarConfirmacionPassword(String passwordNueva, String confirmarPassword) {
+        if (!passwordNueva.equals(confirmarPassword)) {
+            throw new IllegalArgumentException("La nueva contraseña y su confirmación no coinciden");
+        }
     }
 
     private Usuario buscar(Long id) {
