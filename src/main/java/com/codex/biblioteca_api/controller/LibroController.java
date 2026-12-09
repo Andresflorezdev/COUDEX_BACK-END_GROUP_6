@@ -84,4 +84,12 @@ public class LibroController {
         libroService.eliminar(id);
         return ResponseEntity.noContent().build();
     }
+
+    @DeleteMapping("/{id}/permanente")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Elimina físicamente un libro (requiere rol admin; no permite libros incluidos en pedidos)")
+    public ResponseEntity<Void> eliminarPermanentemente(@PathVariable String id) {
+        libroService.eliminarPermanentemente(id);
+        return ResponseEntity.noContent().build();
+    }
 }
