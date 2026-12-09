@@ -152,7 +152,7 @@ erDiagram
 - JDK 25.
 - PostgreSQL con la base de datos y el esquema creados.
 
-La configuración usa las variables `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRETO` y `JWT_MINUTOS`. Para crear la configuración local, duplica `.env.example` en la raíz del proyecto y nombra la copia `.env`. Completa `DB_PASSWORD` con la contraseña local de PostgreSQL y `JWT_SECRETO` con una clave aleatoria de al menos 32 caracteres. La aplicación carga `.env` y `.gitignore` lo excluye del repositorio; conserva `.env.example` sin credenciales reales.
+La configuración usa las variables `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRETO`, `JWT_MINUTOS` y `CORS_ORIGENES`. Para crear la configuración local, duplica `.env.example` en la raíz del proyecto y nombra la copia `.env`. Completa `DB_PASSWORD` con la contraseña local de PostgreSQL y `JWT_SECRETO` con una clave aleatoria de al menos 32 caracteres. `CORS_ORIGENES` acepta orígenes separados por comas; escribe cada origen con protocolo y puerto, sin barra final. Configura el dominio real del frontend en producción. La aplicación carga `.env` y `.gitignore` lo excluye del repositorio; conserva `.env.example` sin credenciales reales.
 
 
 La API queda disponible en `http://localhost:8080`.
@@ -171,9 +171,12 @@ La API queda disponible en `http://localhost:8080`.
 | Método | Ruta | Descripción |
 | --- | --- | --- |
 | `POST` | `/api/auth/registro` | Público: registrar una cuenta |
-| `POST` | `/api/auth/login` | Público: iniciar sesión y obtener un JWT |
+| `POST` | `/api/auth/login` | Público: iniciar sesión y obtener un JWT y un refresh token |
+| `POST` | `/api/auth/refresh` | Público: renovar el JWT usando un refresh token |
 | `POST` | `/api/auth/recuperar-password` | Público: actualizar contraseña con el correo de la cuenta |
 | `GET` | `/api/auth/me` | Obtener el perfil (requiere sesión) |
+
+El JWT de acceso dura `JWT_MINUTOS`; el refresh token dura `JWT_REFRESH_DIAS` (30 por defecto). Guarda ambos en el frontend. Cuando el JWT caduque, envía `POST /api/auth/refresh` con `{ "refreshToken": "..." }`, reemplaza ambos tokens con los valores nuevos y reintenta la solicitud original. Al cerrar sesión, elimina ambos tokens del navegador. Los refresh tokens son JWT sin estado: el backend no puede revocarlos antes de su vencimiento y un refresh token copiado sigue siendo válido hasta que expire. No requieren tabla ni migración.
 
 ### Libros
 
@@ -185,8 +188,10 @@ La API queda disponible en `http://localhost:8080`.
 | `PUT` | `/api/libros/{id}` | Actualizar un libro (requiere rol admin) |
 | `PATCH` | `/api/libros/{id}/activar` | Reactivar un libro (requiere rol admin) |
 | `DELETE` | `/api/libros/{id}` | Desactivar un libro (requiere rol admin) |
+| `DELETE` | `/api/libros/{id}/permanente` | Eliminar físicamente un libro sin pedidos asociados (requiere rol admin) |
 
 El listado acepta `buscar`, `categoria`, `region`, `precioMin`, `precioMax`, `pagina` (desde 0) y `tamano` (8 por defecto, máximo 100). La respuesta paginada contiene los libros en `content` y metadatos como `totalElements` y `totalPages`.
+El borrado físico responde `409 Conflict` si el libro aparece en algún pedido, para conservar el historial de compras. En ese caso se puede usar el borrado lógico existente.
 
 Los campos de administración `formato`, `paginas` e `idioma` se agregan al esquema desde el modelo JPA al iniciar la aplicación. La API usa `año` en el JSON y lo mapea a la columna existente `fecha_publicacion`.
 
@@ -197,10 +202,11 @@ Los campos de administración `formato`, `paginas` e `idioma` se agregan al esqu
 | `POST` | `/api/pedidos` | Crear un pedido para el usuario autenticado (requiere sesión) |
 | `GET` | `/api/pedidos` | Listar pedidos (requiere sesión; user ve los propios, admin puede filtrar todos) |
 | `GET` | `/api/pedidos/{id}` | Obtener un pedido (requiere sesión; propio o cualquier usuario si es admin) |
+| `GET` | `/api/pedidos/{id}/detalles` | Consultar libros, cantidades y precios guardados (requiere sesión; pedido propio o admin) |
 | `PUT` | `/api/pedidos/{id}` | Actualizar un pedido (requiere rol admin) |
 | `DELETE` | `/api/pedidos/{id}` | Eliminar un pedido (requiere rol admin) |
 
-Al crear un pedido se envían `productos` como una lista de `{ "idLibro": "L001", "cantidad": 2 }`. No se envía `idUsuario`: el backend lo obtiene del token de sesión. El backend calcula el subtotal con el precio actual y valida que el libro esté activo y tenga stock. El costo de envío queda en cero hasta definir una regla. La persistencia de las líneas del pedido queda pendiente de la integración de `detalle_pedido`.
+Al crear un pedido se envía `productos` como una lista de `{ "id_libro": "L001", "cantidad": 2 }`. No se envían `id_direccion`, `idUsuario`, fecha, estado, subtotal ni costo de envío: esos datos no se solicitan en el flujo actual y los valores calculados se generan en el servidor. El backend consulta los precios, valida disponibilidad y guarda cada línea en `detalle_pedido` con el precio unitario al momento de la compra. El costo de envío queda en cero hasta definir una regla. Las líneas se consultan en `/api/pedidos/{id}/detalles`.
 
 
 ### Usuarios
