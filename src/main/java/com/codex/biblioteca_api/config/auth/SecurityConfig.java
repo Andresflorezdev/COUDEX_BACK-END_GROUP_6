@@ -7,6 +7,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -16,8 +17,11 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
+import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -47,7 +51,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filtros(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain filtros(HttpSecurity http,
+                                       ObjectMapper objectMapper,
+                                       JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
         AuthenticationEntryPoint entryPoint = (request, response, ex) ->
                 escribirError(response, objectMapper, HttpStatus.UNAUTHORIZED, "Autenticación requerida o token inválido");
         AccessDeniedHandler deniedHandler = (request, response, ex) ->
@@ -60,7 +66,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(reglas -> reglas
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/api/auth/registro", "/api/auth/login").permitAll()
+                        .requestMatchers("/api/auth/registro", "/api/auth/login", "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/recuperar-password").permitAll()
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/libros/**").permitAll()
@@ -76,26 +82,40 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(entryPoint)
                         .accessDeniedHandler(deniedHandler)
-                        .jwt(Customizer.withDefaults()));
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
         return http.build();
     }
 
     @Bean
-    public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOriginPatterns(List.of("http://localhost:*", "http://127.0.0.1:*"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("*"));
-        config.setAllowCredentials(true);
+    public CorsConfigurationSource corsConfigurationSource(
+            @Value("${cors.origenes}") List<String> origenes) {
+        CorsConfiguration permisos = new CorsConfiguration();
+        permisos.setAllowedOrigins(origenes);
+        permisos.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        permisos.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
-        return source;
+        UrlBasedCorsConfigurationSource fuente = new UrlBasedCorsConfigurationSource();
+        fuente.registerCorsConfiguration("/api/**", permisos);
+        return fuente;
     }
 
     @Bean
+    @Primary
     public JwtDecoder jwtDecoder() {
-        return NimbusJwtDecoder.withSecretKey(llave).build();
+        return decoderParaTipo("access");
+    }
+
+    @Bean("refreshJwtDecoder")
+    public JwtDecoder refreshJwtDecoder() {
+        return decoderParaTipo("refresh");
+    }
+
+    private JwtDecoder decoderParaTipo(String tipoEsperado) {
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(llave).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(),
+                new JwtClaimValidator<String>("tokenType", tipoEsperado::equals)));
+        return decoder;
     }
 
     @Bean
