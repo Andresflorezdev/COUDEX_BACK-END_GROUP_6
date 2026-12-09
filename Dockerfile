@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY .mvn .mvn
 COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -q dependency:go-offline
+RUN (yum install -y tar && yum clean all || microdnf install -y tar && microdnf clean all) && chmod +x mvnw && ./mvnw -q dependency:go-offline
 
 COPY src src
 RUN ./mvnw -q package -DskipTests
