@@ -1,5 +1,5 @@
 
-package com.codex.biblioteca_api.modelo;
+package com.codex.biblioteca_api.model;
 
 import jakarta.persistence.*;
 import java.math.BigDecimal;
@@ -14,10 +14,10 @@ public class DetallePedido {
     private Integer idDetalle;
 
     @Column(name = "id_pedido", nullable = false)
-    private Integer idPedido;
+    private Long idPedido;
 
-    @Column(name = "id_producto", nullable = false)
-    private Integer idProducto;
+    @Column(name = "id_libro", nullable = false, length = 10)
+    private String idLibro;
 
     @Column(name = "cantidad", nullable = false)
     private Integer cantidad;
@@ -36,20 +36,20 @@ public class DetallePedido {
         this.idDetalle = idDetalle;
     }
 
-    public Integer getIdPedido() {
+    public Long getIdPedido() {
         return idPedido;
     }
 
-    public void setIdPedido(Integer idPedido) {
+    public void setIdPedido(Long idPedido) {
         this.idPedido = idPedido;
     }
 
-    public Integer getIdProducto() {
-        return idProducto;
+    public String getIdLibro() {
+        return idLibro;
     }
 
-    public void setIdProducto(Integer idProducto) {
-        this.idProducto = idProducto;
+    public void setIdLibro(String idLibro) {
+        this.idLibro = idLibro;
     }
 
     public Integer getCantidad() {

@@ -2,7 +2,9 @@ package com.codex.biblioteca_api.controller;
 
 import com.codex.biblioteca_api.config.auth.JwtUtils;
 import com.codex.biblioteca_api.dto.PedidoRequestDTO;
+import com.codex.biblioteca_api.dto.CrearPedidoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoResponseDTO;
+import com.codex.biblioteca_api.dto.DetallePedidoResponseDTO;
 import com.codex.biblioteca_api.model.EstadoPedido;
 import com.codex.biblioteca_api.service.PedidoUsuarioService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,7 +32,7 @@ public class PedidoUsuarioController {
 
     @PostMapping
     @Operation(summary = "Crea un pedido para el usuario autenticado")
-    public ResponseEntity<PedidoResponseDTO> crear(@Valid @RequestBody PedidoRequestDTO requestDTO,
+    public ResponseEntity<PedidoResponseDTO> crear(@Valid @RequestBody CrearPedidoRequestDTO requestDTO,
                                                    @AuthenticationPrincipal Jwt jwt) {
         PedidoResponseDTO creado = pedidoService.crear(requestDTO, JwtUtils.obtenerIdUsuario(jwt));
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
@@ -50,6 +52,15 @@ public class PedidoUsuarioController {
     public ResponseEntity<PedidoResponseDTO> obtenerPorId(@PathVariable Long id,
                                                           @AuthenticationPrincipal Jwt jwt) {
         return ResponseEntity.ok(pedidoService.obtenerPorId(
+                id, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt)));
+    }
+
+    @GetMapping("/{id}/detalles")
+    @Operation(summary = "Lista los detalles del pedido (requiere sesión; pedido propio o admin)")
+    public ResponseEntity<List<DetallePedidoResponseDTO>> listarDetalles(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt jwt) {
+        return ResponseEntity.ok(pedidoService.listarDetalles(
                 id, JwtUtils.obtenerIdUsuario(jwt), JwtUtils.esAdmin(jwt)));
     }
 
