@@ -1,12 +1,16 @@
 package com.codex.biblioteca_api.service;
 
 import com.codex.biblioteca_api.dto.PedidoRequestDTO;
+import com.codex.biblioteca_api.dto.CrearPedidoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoProductoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoResponseDTO;
+import com.codex.biblioteca_api.dto.DetallePedidoResponseDTO;
 import com.codex.biblioteca_api.exception.RecursoNoEncontradoException;
 import com.codex.biblioteca_api.model.EstadoPedido;
+import com.codex.biblioteca_api.model.DetallePedido;
 import com.codex.biblioteca_api.model.PedidoUsuario;
 import com.codex.biblioteca_api.model.Libro;
+import com.codex.biblioteca_api.repository.DetallePedidoRepository;
 import com.codex.biblioteca_api.repository.LibroRepository;
 import com.codex.biblioteca_api.repository.PedidoUsuarioRepository;
 import com.codex.biblioteca_api.repository.UsuarioRepository;
@@ -19,53 +23,53 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.HashMap;
 import java.util.Map;
+import java.util.TreeMap;
 
 @Service
 @Transactional
 public class PedidoUsuarioService {
 
     private final PedidoUsuarioRepository pedidoRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
     private final UsuarioRepository usuarioRepository;
     private final LibroRepository libroRepository;
 
     public PedidoUsuarioService(PedidoUsuarioRepository pedidoRepository,
+                                DetallePedidoRepository detallePedidoRepository,
                                 UsuarioRepository usuarioRepository,
                                 LibroRepository libroRepository) {
         this.pedidoRepository = pedidoRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
         this.usuarioRepository = usuarioRepository;
         this.libroRepository = libroRepository;
     }
 
-    public PedidoResponseDTO crear(PedidoRequestDTO requestDTO, Long callerId, boolean esAdmin) {
+    public PedidoResponseDTO crear(CrearPedidoRequestDTO requestDTO, Long callerId) {
         if (requestDTO == null || requestDTO.getProductos() == null || requestDTO.getProductos().isEmpty()) {
             throw new IllegalArgumentException("El pedido debe incluir al menos un producto");
         }
-        BigDecimal subtotal = calcularSubtotalYValidarProductos(requestDTO.getProductos());
+        PedidoCalculado calculado = calcularSubtotalYValidarProductos(requestDTO.getProductos());
 
-        Long idUsuarioObjetivo;
-        if (esAdmin) {
-            idUsuarioObjetivo = requestDTO.getIdUsuario();
-        } else {
-            idUsuarioObjetivo = callerId;
+        if (callerId == null) {
+            throw new IllegalArgumentException("No se pudo identificar al usuario autenticado");
         }
-        if (idUsuarioObjetivo == null) {
-            throw new IllegalArgumentException("El campo idUsuario es obligatorio");
-        }
-        validarUsuarioExiste(idUsuarioObjetivo);
+        validarUsuarioExiste(callerId);
 
         PedidoUsuario pedido = new PedidoUsuario();
-        pedido.setIdDireccion(requestDTO.getIdDireccion());
-        pedido.setIdUsuario(idUsuarioObjetivo);
+        pedido.setIdUsuario(callerId);
         pedido.setEstado(EstadoPedido.pendiente);
         pedido.setFechaPedido(LocalDateTime.now());
-        pedido.setSubtotal(subtotal);
+        pedido.setSubtotal(calculado.subtotal());
         // El envío no tiene una regla de negocio configurada todavía.
         pedido.setCostoEnvio(BigDecimal.ZERO);
         pedido.setTotal(pedido.getSubtotal());
 
         PedidoUsuario guardado = pedidoRepository.save(pedido);
+        for (DetallePedido detalle : calculado.detalles()) {
+            detalle.setIdPedido(guardado.getIdPedido());
+        }
+        detallePedidoRepository.saveAll(calculado.detalles());
         return mapearEntidadAResponse(guardado);
     }
 
@@ -110,17 +114,21 @@ public class PedidoUsuarioService {
         return mapearEntidadAResponse(pedido);
     }
 
+    @Transactional(readOnly = true)
+    public List<DetallePedidoResponseDTO> listarDetalles(Long idPedido, Long callerId, boolean esAdmin) {
+        PedidoUsuario pedido = buscarEntidadPorId(idPedido);
+        if (!esAdmin && !pedido.getIdUsuario().equals(callerId)) {
+            throw new AccessDeniedException("No tienes permisos para consultar este pedido");
+        }
+        return detallePedidoRepository.findByIdPedidoOrderByIdDetalleAsc(idPedido)
+                .stream()
+                .map(DetallePedidoResponseDTO::desde)
+                .toList();
+    }
+
     public PedidoResponseDTO actualizar(Long id, PedidoRequestDTO requestDTO) {
         validarMontosActualizacion(requestDTO);
         PedidoUsuario pedido = buscarEntidadPorId(id);
-
-        Long idUsuarioObjetivo;
-        if (requestDTO.getIdUsuario() != null) {
-            idUsuarioObjetivo = requestDTO.getIdUsuario();
-        } else {
-            idUsuarioObjetivo = pedido.getIdUsuario();
-        }
-        validarUsuarioExiste(idUsuarioObjetivo);
 
         EstadoPedido estadoFinal;
         if (requestDTO.getEstado() != null) {
@@ -138,9 +146,18 @@ public class PedidoUsuarioService {
         }
 
         mapearRequestAEntidad(requestDTO, pedido);
-        pedido.setIdUsuario(idUsuarioObjetivo);
         pedido.setEstado(estadoFinal);
         pedido.setFechaPedido(fechaFinal);
+        List<DetallePedido> detallesExistentes = detallePedidoRepository
+                .findByIdPedidoOrderByIdDetalleAsc(pedido.getIdPedido());
+        if (!detallesExistentes.isEmpty()) {
+            BigDecimal subtotalDetalles = BigDecimal.ZERO;
+            for (DetallePedido detalle : detallesExistentes) {
+                subtotalDetalles = subtotalDetalles.add(
+                        detalle.getPrecioUnitario().multiply(BigDecimal.valueOf(detalle.getCantidad())));
+            }
+            pedido.setSubtotal(subtotalDetalles);
+        }
         pedido.setTotal(calcularTotal(pedido.getSubtotal(), pedido.getCostoEnvio()));
 
         PedidoUsuario actualizado = pedidoRepository.save(pedido);
@@ -149,6 +166,7 @@ public class PedidoUsuarioService {
 
     public void eliminar(Long id) {
         PedidoUsuario pedido = buscarEntidadPorId(id);
+        detallePedidoRepository.deleteByIdPedido(id);
         pedidoRepository.delete(pedido);
     }
 
@@ -172,8 +190,9 @@ public class PedidoUsuarioService {
         }
     }
 
-    private BigDecimal calcularSubtotalYValidarProductos(List<PedidoProductoRequestDTO> productos) {
-        Map<String, Long> cantidadesPorLibro = new HashMap<>();
+    private PedidoCalculado calcularSubtotalYValidarProductos(List<PedidoProductoRequestDTO> productos) {
+        // Orden estable al bloquear filas: reduce la posibilidad de deadlocks en pedidos con varios libros.
+        Map<String, Long> cantidadesPorLibro = new TreeMap<>();
         for (PedidoProductoRequestDTO producto : productos) {
             if (producto == null || producto.getIdLibro() == null || producto.getIdLibro().isBlank()) {
                 throw new IllegalArgumentException("Cada producto debe tener un id de libro");
@@ -185,8 +204,9 @@ public class PedidoUsuarioService {
         }
 
         BigDecimal subtotal = BigDecimal.ZERO;
+        List<DetallePedido> detalles = new ArrayList<>();
         for (Map.Entry<String, Long> entrada : cantidadesPorLibro.entrySet()) {
-            Libro libro = libroRepository.findById(entrada.getKey())
+            Libro libro = libroRepository.buscarPorIdConBloqueo(entrada.getKey())
                     .orElseThrow(() -> new RecursoNoEncontradoException(
                             "Libro no encontrado con id: " + entrada.getKey()));
             if (!Boolean.TRUE.equals(libro.getActivo())) {
@@ -196,9 +216,20 @@ public class PedidoUsuarioService {
                 throw new IllegalArgumentException("Stock insuficiente para el libro " + entrada.getKey());
             }
             subtotal = subtotal.add(libro.getPrecio().multiply(BigDecimal.valueOf(entrada.getValue())));
+
+            libro.setStock(Math.toIntExact(libro.getStock().longValue() - entrada.getValue()));
+            libroRepository.save(libro);
+
+            DetallePedido detalle = new DetallePedido();
+            detalle.setIdLibro(libro.getIdLibro());
+            detalle.setCantidad(Math.toIntExact(entrada.getValue()));
+            detalle.setPrecioUnitario(libro.getPrecio());
+            detalles.add(detalle);
         }
-        return subtotal;
+        return new PedidoCalculado(subtotal, detalles);
     }
+
+    private record PedidoCalculado(BigDecimal subtotal, List<DetallePedido> detalles) {}
 
     private void validarUsuarioExiste(Long idUsuario) {
         if (!usuarioRepository.existsById(idUsuario)) {
@@ -222,7 +253,6 @@ public class PedidoUsuarioService {
         destino.setEstado(requestDTO.getEstado());
         destino.setSubtotal(requestDTO.getSubtotal());
         destino.setCostoEnvio(requestDTO.getCostoEnvio());
-        destino.setIdUsuario(requestDTO.getIdUsuario());
     }
 
     private PedidoResponseDTO mapearEntidadAResponse(PedidoUsuario entidad) {

@@ -7,6 +7,9 @@ import com.codex.biblioteca_api.model.CategoriaLibro;
 import com.codex.biblioteca_api.model.Libro;
 import com.codex.biblioteca_api.model.RegionLibro;
 import com.codex.biblioteca_api.repository.LibroRepository;
+import com.codex.biblioteca_api.repository.DetallePedidoRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
@@ -26,9 +29,11 @@ import jakarta.persistence.criteria.Predicate;
 public class LibroService {
 
     private final LibroRepository libroRepository;
+    private final DetallePedidoRepository detallePedidoRepository;
 
-    public LibroService(LibroRepository libroRepository) {
+    public LibroService(LibroRepository libroRepository, DetallePedidoRepository detallePedidoRepository) {
         this.libroRepository = libroRepository;
+        this.detallePedidoRepository = detallePedidoRepository;
     }
 
     public LibroResponseDTO crear(LibroRequestDTO requestDTO) {
@@ -140,6 +145,18 @@ public class LibroService {
         Libro libro = buscarEntidadPorId(id);
         libro.setActivo(false);
         libroRepository.save(libro);
+    }
+
+    // Borrado físico explícito. Conserva el historial de pedidos al impedir borrar libros referenciados.
+    public void eliminarPermanentemente(String id) {
+        Libro libro = buscarEntidadPorId(id);
+        if (detallePedidoRepository.existsByIdLibro(id)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "No se puede eliminar físicamente el libro porque aparece en pedidos existentes"
+            );
+        }
+        libroRepository.delete(libro);
     }
 
     // ---- Métodos privados de apoyo ----
