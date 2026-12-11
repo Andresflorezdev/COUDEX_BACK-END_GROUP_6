@@ -1,11 +1,14 @@
 package com.codex.biblioteca_api.model;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "libro")
@@ -65,6 +68,10 @@ public class Libro {
     @Column(name = "activo")
     private Boolean activo = true;
 
+    @OneToMany(mappedBy = "libro")
+    @JsonIgnore
+    private List<DetallePedido> detallesPedido = new ArrayList<>();
+
     @PrePersist
     void antesDeGuardar() {
         if (activo == null) {
@@ -119,4 +126,6 @@ public class Libro {
 
     public Boolean getActivo() { return activo; }
     public void setActivo(Boolean activo) { this.activo = activo; }
+
+    public List<DetallePedido> getDetallesPedido() { return detallesPedido; }
 }

@@ -3,9 +3,12 @@ package com.codex.biblioteca_api.model;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "pedidos_usuario")
@@ -43,6 +46,10 @@ public class PedidoUsuario {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "id_usuario", insertable = false, updatable = false)
     private Usuario usuario;
+
+    @OneToMany(mappedBy = "pedido")
+    @JsonIgnore
+    private List<DetallePedido> detalles = new ArrayList<>();
 
     public PedidoUsuario() {}
 
@@ -123,5 +130,9 @@ public class PedidoUsuario {
 
     public Usuario getUsuario() {
         return usuario;
+    }
+
+    public List<DetallePedido> getDetalles() {
+        return detalles;
     }
 }

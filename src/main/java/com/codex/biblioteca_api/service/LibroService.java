@@ -167,6 +167,9 @@ public class LibroService {
     }
 
     private void mapearRequestAEntidad(LibroRequestDTO dto, Libro libro) {
+        if (dto.getImagenUrl() == null || dto.getImagenUrl().isBlank()) {
+            throw new IllegalArgumentException("La imagen del libro es obligatoria");
+        }
         libro.setTitulo(dto.getTitulo());
         libro.setAutor(dto.getAutor());
         libro.setDescripcion(dto.getDescripcion());

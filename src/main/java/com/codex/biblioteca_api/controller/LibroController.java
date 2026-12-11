@@ -1,15 +1,18 @@
 package com.codex.biblioteca_api.controller;
 
 import com.codex.biblioteca_api.config.auth.JwtUtils;
+import com.codex.biblioteca_api.dto.CrearLibroMultipartRequestDTO;
 import com.codex.biblioteca_api.dto.LibroRequestDTO;
 import com.codex.biblioteca_api.dto.LibroResponseDTO;
 import com.codex.biblioteca_api.model.CategoriaLibro;
 import com.codex.biblioteca_api.model.RegionLibro;
 import com.codex.biblioteca_api.service.LibroService;
+import com.codex.biblioteca_api.service.storage.SupabaseImageStorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,16 +28,21 @@ import org.springframework.web.bind.annotation.*;
 public class LibroController {
 
     private final LibroService libroService;
+    private final SupabaseImageStorageService imageStorageService;
 
-    public LibroController(LibroService libroService) {
+    public LibroController(LibroService libroService, SupabaseImageStorageService imageStorageService) {
         this.libroService = libroService;
+        this.imageStorageService = imageStorageService;
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('admin')")
-    @Operation(summary = "Crea un libro (requiere rol admin)")
-    public ResponseEntity<LibroResponseDTO> crear(@Valid @RequestBody LibroRequestDTO requestDTO) {
-        LibroResponseDTO creado = libroService.crear(requestDTO);
+    @Operation(summary = "Crea un libro y sube su portada a Supabase Storage (requiere rol admin)",
+            description = "Envía los campos del libro y el archivo imagen en una sola solicitud multipart/form-data")
+    public ResponseEntity<LibroResponseDTO> crearConImagen(
+            @Valid @ModelAttribute CrearLibroMultipartRequestDTO formulario) {
+        formulario.setImagenUrl(imageStorageService.subir(formulario.getImagen()).url());
+        LibroResponseDTO creado = libroService.crear(formulario);
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 

@@ -184,7 +184,7 @@ El JWT de acceso dura `JWT_MINUTOS`; el refresh token dura `JWT_REFRESH_DIAS` (3
 | --- | --- | --- |
 | `GET` | `/api/libros` | Público: listar con filtros opcionales y paginación |
 | `GET` | `/api/libros/{id}` | Público: obtener un libro |
-| `POST` | `/api/libros` | Crear un libro (requiere rol admin) |
+| `POST` | `/api/libros` | Crear un libro y subir su portada como multipart (requiere rol admin) |
 | `PUT` | `/api/libros/{id}` | Actualizar un libro (requiere rol admin) |
 | `PATCH` | `/api/libros/{id}/activar` | Reactivar un libro (requiere rol admin) |
 | `DELETE` | `/api/libros/{id}` | Desactivar un libro (requiere rol admin) |
@@ -194,6 +194,8 @@ El listado acepta `buscar`, `categoria`, `region`, `precioMin`, `precioMax`, `pa
 El borrado físico responde `409 Conflict` si el libro aparece en algún pedido, para conservar el historial de compras. En ese caso se puede usar el borrado lógico existente.
 
 Los campos de administración `formato`, `paginas` e `idioma` se agregan al esquema desde el modelo JPA al iniciar la aplicación. La API usa `año` en el JSON y lo mapea a la columna existente `fecha_publicacion`.
+
+Para subir portadas, crea un bucket público en Supabase Storage y configura estas cinco variables en el entorno del backend: `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION`, `SUPABASE_S3_BUCKET`, `SUPABASE_S3_ACCESS_KEY` y `SUPABASE_S3_SECRET_ACCESS_KEY`. La API deriva la URL pública desde el endpoint y firma las cargas con AWS Signature V4 usando el cliente HTTP del JDK; no requiere el SDK de AWS. No expongas las claves S3 en el frontend. El administrador envía todos los campos del libro y el archivo de portada en un solo `POST /api/libros` como `multipart/form-data`; el campo `imagen` aparece como selector de archivo en Swagger. La API sube la imagen a S3 y guarda su URL en `imagenUrl`. Se aceptan portadas PNG/JPEG de hasta 5 MB.
 
 ### Pedidos
 
