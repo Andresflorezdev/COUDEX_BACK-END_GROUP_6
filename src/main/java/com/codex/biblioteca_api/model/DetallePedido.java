@@ -2,6 +2,7 @@
 package com.codex.biblioteca_api.model;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.math.BigDecimal;
 
 @Entity
@@ -18,6 +19,18 @@ public class DetallePedido {
 
     @Column(name = "id_libro", nullable = false, length = 10)
     private String idLibro;
+
+    // Los IDs escalares conservan la gestión de las FK en el servicio; estas
+    // asociaciones permiten navegar por las relaciones desde JPA.
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_pedido", insertable = false, updatable = false)
+    @JsonIgnore
+    private PedidoUsuario pedido;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "id_libro", insertable = false, updatable = false)
+    @JsonIgnore
+    private Libro libro;
 
     @Column(name = "cantidad", nullable = false)
     private Integer cantidad;
@@ -50,6 +63,14 @@ public class DetallePedido {
 
     public void setIdLibro(String idLibro) {
         this.idLibro = idLibro;
+    }
+
+    public PedidoUsuario getPedido() {
+        return pedido;
+    }
+
+    public Libro getLibro() {
+        return libro;
     }
 
     public Integer getCantidad() {
