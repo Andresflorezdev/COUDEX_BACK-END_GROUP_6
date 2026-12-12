@@ -8,7 +8,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Schema(description = "Datos del libro y archivo opcional de portada para actualizar un libro")
 public class ActualizarLibroMultipartRequestDTO extends LibroRequestDTO {
 
-    @Schema(type = "string", format = "binary", description = "Nueva portada opcional (PNG o JPEG, máximo 5 MB)")
+    @Schema(type = "string", format = "binary", description = "Nueva portada opcional (PNG, JPEG, GIF, WebP, AVIF, HEIC, BMP, TIFF, ICO o SVG; máximo 5 MB)")
     private MultipartFile imagen;
 
     public MultipartFile getImagen() {

@@ -2,16 +2,13 @@ package com.codex.biblioteca_api.dto;
 
 import com.codex.biblioteca_api.model.CategoriaLibro;
 import com.codex.biblioteca_api.model.RegionLibro;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 // Datos que llegan en el cuerpo (JSON) al crear o actualizar un libro.
 // Las anotaciones de validación se activan con @Valid en el controlador.
@@ -41,12 +38,6 @@ public class LibroRequestDTO {
 
     @Size(max = 60, message = "El idioma no puede superar 60 caracteres")
     private String idioma;
-
-    @Min(value = 1000, message = "El año debe ser válido")
-    @Max(value = 9999, message = "El año debe ser válido")
-    private Integer anio;
-
-    private LocalDate fechaPublicacion;
 
     @NotNull(message = "La categoría es obligatoria")
     private CategoriaLibro categoria;
@@ -91,14 +82,6 @@ public class LibroRequestDTO {
 
     public String getIdioma() { return idioma; }
     public void setIdioma(String idioma) { this.idioma = idioma; }
-
-    @JsonProperty("año")
-    public Integer getAnio() { return anio; }
-    @JsonProperty("año")
-    public void setAnio(Integer anio) { this.anio = anio; }
-
-    public LocalDate getFechaPublicacion() { return fechaPublicacion; }
-    public void setFechaPublicacion(LocalDate fechaPublicacion) { this.fechaPublicacion = fechaPublicacion; }
 
     public CategoriaLibro getCategoria() { return categoria; }
     public void setCategoria(CategoriaLibro categoria) { this.categoria = categoria; }

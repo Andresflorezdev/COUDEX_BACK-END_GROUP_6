@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import jakarta.persistence.criteria.Predicate;
 
 @Service
@@ -177,11 +178,7 @@ public class LibroService {
         libro.setFormato(dto.getFormato());
         libro.setPaginas(dto.getPaginas());
         libro.setIdioma(dto.getIdioma());
-        if (dto.getFechaPublicacion() != null) {
-            libro.setFechaPublicacion(dto.getFechaPublicacion());
-        } else if (dto.getAnio() != null) {
-            libro.setFechaPublicacion(LocalDate.of(dto.getAnio(), 1, 1));
-        }
+        libro.setFechaPublicacion(LocalDate.now(ZoneId.of("America/Bogota")));
         libro.setCategoria(dto.getCategoria());
         libro.setRegion(dto.getRegion());
         libro.setPrecio(dto.getPrecio());
