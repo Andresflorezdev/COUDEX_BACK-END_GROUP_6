@@ -10,7 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class CrearLibroMultipartRequestDTO extends LibroRequestDTO {
 
     @NotNull(message = "La imagen del libro es obligatoria")
-    @Schema(type = "string", format = "binary", description = "Portada del libro (PNG o JPEG, máximo 5 MB)", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(type = "string", format = "binary", description = "Portada del libro (PNG, JPEG, GIF, WebP, AVIF, HEIC, BMP, TIFF, ICO o SVG; máximo 5 MB)", requiredMode = Schema.RequiredMode.REQUIRED)
     private MultipartFile imagen;
 
     public MultipartFile getImagen() {

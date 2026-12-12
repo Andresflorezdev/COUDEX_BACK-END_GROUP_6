@@ -59,15 +59,14 @@ public class SupabaseImageStorageService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No se pudo leer la imagen", ex);
         }
 
-        String tipo = detectarTipo(contenido);
+        TipoImagen tipo = detectarTipo(contenido);
         if (tipo == null) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
-                    "Solo se permiten imágenes PNG o JPEG válidas");
+                    "El archivo no tiene un formato de imagen compatible");
         }
 
-        String extension = "image/png".equals(tipo) ? ".png" : ".jpg";
-        String llaveObjeto = "book-covers/" + UUID.randomUUID() + extension;
-        subirFirmado(endpoint, llaveObjeto, tipo, contenido);
+        String llaveObjeto = "book-covers/" + UUID.randomUUID() + tipo.extension();
+        subirFirmado(endpoint, llaveObjeto, tipo.contentType(), contenido);
 
         String basePublica = construirBasePublica(endpoint);
         String url = basePublica + "/" + properties.bucket() + "/" + llaveObjeto;
@@ -180,17 +179,79 @@ public class SupabaseImageStorageService {
         return codificado.toString();
     }
 
-    private String detectarTipo(byte[] bytes) {
+    private TipoImagen detectarTipo(byte[] bytes) {
         if (coincide(bytes, PNG_MAGIC)) {
-            return "image/png";
+            return new TipoImagen("image/png", ".png");
         }
         if (bytes.length >= 3
                 && (bytes[0] & 0xff) == 0xff
                 && (bytes[1] & 0xff) == 0xd8
                 && (bytes[2] & 0xff) == 0xff) {
-            return "image/jpeg";
+            return new TipoImagen("image/jpeg", ".jpg");
+        }
+        if (empiezaCon(bytes, "GIF87a") || empiezaCon(bytes, "GIF89a")) {
+            return new TipoImagen("image/gif", ".gif");
+        }
+        if (bytes.length >= 12 && empiezaCon(bytes, "RIFF") && contieneAscii(bytes, 8, "WEBP")) {
+            return new TipoImagen("image/webp", ".webp");
+        }
+        if (bytes.length >= 12 && contieneAscii(bytes, 4, "ftyp")
+                && (contieneAscii(bytes, 8, "avif") || contieneAscii(bytes, 8, "avis"))) {
+            return new TipoImagen("image/avif", ".avif");
+        }
+        if (bytes.length >= 12 && contieneAscii(bytes, 4, "ftyp")
+                && (contieneAscii(bytes, 8, "heic") || contieneAscii(bytes, 8, "heix")
+                || contieneAscii(bytes, 8, "hevc") || contieneAscii(bytes, 8, "hevx")
+                || contieneAscii(bytes, 8, "mif1") || contieneAscii(bytes, 8, "msf1"))) {
+            return new TipoImagen("image/heic", ".heic");
+        }
+        if (empiezaCon(bytes, "BM")) {
+            return new TipoImagen("image/bmp", ".bmp");
+        }
+        if (bytes.length >= 4 && ((bytes[0] == 'I' && bytes[1] == 'I' && bytes[2] == 42 && bytes[3] == 0)
+                || (bytes[0] == 'M' && bytes[1] == 'M' && bytes[2] == 0 && bytes[3] == 42))) {
+            return new TipoImagen("image/tiff", ".tiff");
+        }
+        if (bytes.length >= 4 && bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 1 && bytes[3] == 0) {
+            return new TipoImagen("image/x-icon", ".ico");
+        }
+        if (esSvg(bytes)) {
+            return new TipoImagen("image/svg+xml", ".svg");
         }
         return null;
+    }
+
+    private boolean empiezaCon(byte[] bytes, String texto) {
+        return contieneAscii(bytes, 0, texto);
+    }
+
+    private boolean contieneAscii(byte[] bytes, int inicio, String texto) {
+        if (bytes.length < inicio + texto.length()) {
+            return false;
+        }
+        for (int i = 0; i < texto.length(); i++) {
+            if (bytes[inicio + i] != (byte) texto.charAt(i)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean esSvg(byte[] bytes) {
+        int inicio = 0;
+        if (bytes.length >= 3 && (bytes[0] & 0xff) == 0xef
+                && (bytes[1] & 0xff) == 0xbb && (bytes[2] & 0xff) == 0xbf) {
+            inicio = 3;
+        }
+        String comienzo = new String(bytes, inicio, Math.min(bytes.length - inicio, 512), StandardCharsets.UTF_8)
+                .stripLeading().toLowerCase(Locale.ROOT);
+        if (comienzo.startsWith("<?xml")) {
+            int cierre = comienzo.indexOf("?>");
+            if (cierre >= 0) {
+                comienzo = comienzo.substring(cierre + 2).stripLeading();
+            }
+        }
+        return comienzo.startsWith("<svg") || comienzo.startsWith("<!--") && comienzo.contains("<svg");
     }
 
     private boolean coincide(byte[] bytes, byte[] firma) {
@@ -253,5 +314,8 @@ public class SupabaseImageStorageService {
     }
 
     public record ImagenSubida(String url, String key) {
+    }
+
+    private record TipoImagen(String contentType, String extension) {
     }
 }
