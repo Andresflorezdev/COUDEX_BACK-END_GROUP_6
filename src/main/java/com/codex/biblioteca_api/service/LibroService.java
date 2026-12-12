@@ -37,6 +37,9 @@ public class LibroService {
     }
 
     public LibroResponseDTO crear(LibroRequestDTO requestDTO) {
+        if (requestDTO.getImagenUrl() == null || requestDTO.getImagenUrl().isBlank()) {
+            throw new IllegalArgumentException("La imagen del libro es obligatoria");
+        }
         // El id lo asigna quien crea el libro, así que hay que validarlo a mano.
         String id = requestDTO.getIdLibro();
         if (id == null || id.isBlank()) {
@@ -167,9 +170,6 @@ public class LibroService {
     }
 
     private void mapearRequestAEntidad(LibroRequestDTO dto, Libro libro) {
-        if (dto.getImagenUrl() == null || dto.getImagenUrl().isBlank()) {
-            throw new IllegalArgumentException("La imagen del libro es obligatoria");
-        }
         libro.setTitulo(dto.getTitulo());
         libro.setAutor(dto.getAutor());
         libro.setDescripcion(dto.getDescripcion());
@@ -186,7 +186,9 @@ public class LibroService {
         libro.setRegion(dto.getRegion());
         libro.setPrecio(dto.getPrecio());
         libro.setStock(dto.getStock());
-        libro.setImagenUrl(dto.getImagenUrl());
+        if (dto.getImagenUrl() != null && !dto.getImagenUrl().isBlank()) {
+            libro.setImagenUrl(dto.getImagenUrl());
+        }
         if (dto.getActivo() != null) {
             libro.setActivo(dto.getActivo());
         }

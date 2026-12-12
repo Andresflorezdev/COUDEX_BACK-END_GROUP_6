@@ -1,6 +1,7 @@
 package com.codex.biblioteca_api.controller;
 
 import com.codex.biblioteca_api.config.auth.JwtUtils;
+import com.codex.biblioteca_api.dto.ActualizarLibroMultipartRequestDTO;
 import com.codex.biblioteca_api.dto.CrearLibroMultipartRequestDTO;
 import com.codex.biblioteca_api.dto.LibroRequestDTO;
 import com.codex.biblioteca_api.dto.LibroResponseDTO;
@@ -76,6 +77,19 @@ public class LibroController {
     public ResponseEntity<LibroResponseDTO> actualizar(@PathVariable String id,
                                                        @Valid @RequestBody LibroRequestDTO requestDTO) {
         return ResponseEntity.ok(libroService.actualizar(id, requestDTO));
+    }
+
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Actualiza un libro y opcionalmente su portada (requiere rol admin)",
+            description = "Envía los campos del libro y, si se desea cambiar la portada, el archivo imagen en multipart/form-data")
+    public ResponseEntity<LibroResponseDTO> actualizarConImagen(
+            @PathVariable String id,
+            @Valid @ModelAttribute ActualizarLibroMultipartRequestDTO formulario) {
+        if (formulario.getImagen() != null && !formulario.getImagen().isEmpty()) {
+            formulario.setImagenUrl(imageStorageService.subir(formulario.getImagen()).url());
+        }
+        return ResponseEntity.ok(libroService.actualizar(id, formulario));
     }
 
     @PatchMapping("/{id}/activar")
