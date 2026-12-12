@@ -3,10 +3,12 @@ package com.codex.biblioteca_api.dto;
 import com.codex.biblioteca_api.model.CategoriaLibro;
 import com.codex.biblioteca_api.model.RegionLibro;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.math.BigDecimal;
 
@@ -38,6 +40,12 @@ public class LibroRequestDTO {
 
     @Size(max = 60, message = "El idioma no puede superar 60 caracteres")
     private String idioma;
+
+    @NotNull(message = "El año de publicación es obligatorio")
+    @Min(value = 1000, message = "El año de publicación debe ser válido")
+    @Max(value = 9999, message = "El año de publicación debe ser válido")
+    @Schema(description = "Año original de publicación del libro", example = "2020", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Integer anio;
 
     @NotNull(message = "La categoría es obligatoria")
     private CategoriaLibro categoria;
@@ -82,6 +90,9 @@ public class LibroRequestDTO {
 
     public String getIdioma() { return idioma; }
     public void setIdioma(String idioma) { this.idioma = idioma; }
+
+    public Integer getAnio() { return anio; }
+    public void setAnio(Integer anio) { this.anio = anio; }
 
     public CategoriaLibro getCategoria() { return categoria; }
     public void setCategoria(CategoriaLibro categoria) { this.categoria = categoria; }
