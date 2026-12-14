@@ -71,9 +71,12 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/me").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/libros/**").permitAll()
                         .requestMatchers("/api/libros/**").hasRole("admin")
+                        .requestMatchers("/api/admin/**").hasRole("admin")
                         .requestMatchers(HttpMethod.GET, "/api/usuarios").hasRole("admin")
-                        .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/activar").hasRole("admin")
+                        .requestMatchers(HttpMethod.POST, "/api/usuarios").hasRole("admin")
+                        .requestMatchers(HttpMethod.PATCH, "/api/usuarios/*/activar", "/api/usuarios/*/desactivar").hasRole("admin")
                         .requestMatchers(HttpMethod.PUT, "/api/pedidos/**").hasRole("admin")
+                        .requestMatchers(HttpMethod.PATCH, "/api/pedidos/**").hasRole("admin")
                         .requestMatchers(HttpMethod.DELETE, "/api/pedidos/**").hasRole("admin")
                         .anyRequest().authenticated())
                 .exceptionHandling(ex -> ex

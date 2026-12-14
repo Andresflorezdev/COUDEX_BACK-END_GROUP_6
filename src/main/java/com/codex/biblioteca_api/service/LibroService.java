@@ -1,5 +1,7 @@
 package com.codex.biblioteca_api.service;
 
+import com.codex.biblioteca_api.dto.ActualizarLibroMultipartRequestDTO;
+import com.codex.biblioteca_api.dto.CrearLibroMultipartRequestDTO;
 import com.codex.biblioteca_api.dto.LibroRequestDTO;
 import com.codex.biblioteca_api.dto.LibroResponseDTO;
 import com.codex.biblioteca_api.exception.RecursoNoEncontradoException;
@@ -10,7 +12,11 @@ import com.codex.biblioteca_api.repository.LibroRepository;
 import com.codex.biblioteca_api.repository.DetallePedidoRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
+import com.codex.biblioteca_api.service.storage.SupabaseImageStorageService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -30,10 +36,89 @@ public class LibroService {
 
     private final LibroRepository libroRepository;
     private final DetallePedidoRepository detallePedidoRepository;
+    private final SupabaseImageStorageService imageStorageService;
 
-    public LibroService(LibroRepository libroRepository, DetallePedidoRepository detallePedidoRepository) {
+    public LibroService(LibroRepository libroRepository,
+                        DetallePedidoRepository detallePedidoRepository,
+                        SupabaseImageStorageService imageStorageService) {
         this.libroRepository = libroRepository;
         this.detallePedidoRepository = detallePedidoRepository;
+        this.imageStorageService = imageStorageService;
+    }
+
+    /**
+     * Crea un libro subiendo hasta tres imágenes (frontal obligatoria, lateral y abierta opcionales).
+     * Si algo falla después de subir archivos, los ya subidos se eliminan para no dejar huérfanos.
+     */
+    public LibroResponseDTO crearConImagenes(CrearLibroMultipartRequestDTO formulario) {
+        List<String> subidas = new ArrayList<>();
+        try {
+            formulario.setImagenUrl(subirImagen(formulario.getImagen(), subidas));
+            formulario.setImagenLateralUrl(subirImagen(formulario.getImagenLateral(), subidas));
+            formulario.setImagenAbiertaUrl(subirImagen(formulario.getImagenAbierta(), subidas));
+            return crear(formulario);
+        } catch (RuntimeException ex) {
+            subidas.forEach(imageStorageService::eliminarSilencioso);
+            throw ex;
+        }
+    }
+
+    /**
+     * Actualiza un libro. Cada imagen enviada reemplaza solo a su propia posición; las que no se
+     * envían se conservan. Las imágenes reemplazadas se borran del almacenamiento una vez confirmada
+     * la transacción.
+     */
+    public LibroResponseDTO actualizarConImagenes(String id, ActualizarLibroMultipartRequestDTO formulario) {
+        Libro actual = buscarEntidadPorId(id);
+        String frontalAnterior = actual.getImagenUrl();
+        String lateralAnterior = actual.getImagenLateralUrl();
+        String abiertaAnterior = actual.getImagenAbiertaUrl();
+
+        List<String> subidas = new ArrayList<>();
+        try {
+            // Las URL nunca se aceptan como texto del formulario: solo las que genera la subida.
+            formulario.setImagenUrl(subirImagen(formulario.getImagen(), subidas));
+            formulario.setImagenLateralUrl(subirImagen(formulario.getImagenLateral(), subidas));
+            formulario.setImagenAbiertaUrl(subirImagen(formulario.getImagenAbierta(), subidas));
+            LibroResponseDTO respuesta = actualizar(id, formulario);
+
+            List<String> reemplazadas = new ArrayList<>();
+            if (formulario.getImagenUrl() != null) reemplazadas.add(frontalAnterior);
+            if (formulario.getImagenLateralUrl() != null) reemplazadas.add(lateralAnterior);
+            if (formulario.getImagenAbiertaUrl() != null) reemplazadas.add(abiertaAnterior);
+            eliminarImagenesTrasCommit(reemplazadas);
+            return respuesta;
+        } catch (RuntimeException ex) {
+            subidas.forEach(imageStorageService::eliminarSilencioso);
+            throw ex;
+        }
+    }
+
+    private String subirImagen(MultipartFile archivo, List<String> subidas) {
+        if (archivo == null || archivo.isEmpty()) {
+            return null;
+        }
+        String url = imageStorageService.subir(archivo).url();
+        subidas.add(url);
+        return url;
+    }
+
+    /** Borra archivos del almacenamiento solo si la transacción de base de datos se confirma. */
+    private void eliminarImagenesTrasCommit(List<String> urls) {
+        List<String> pendientes = urls.stream().filter(u -> u != null && !u.isBlank()).toList();
+        if (pendientes.isEmpty()) {
+            return;
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    pendientes.forEach(imageStorageService::eliminarSilencioso);
+                }
+            });
+        } else {
+            pendientes.forEach(imageStorageService::eliminarSilencioso);
+        }
     }
 
     public LibroResponseDTO crear(LibroRequestDTO requestDTO) {
@@ -159,7 +244,12 @@ public class LibroService {
                     "No se puede eliminar físicamente el libro porque aparece en pedidos existentes"
             );
         }
+        List<String> imagenes = List.of(
+                libro.getImagenUrl() == null ? "" : libro.getImagenUrl(),
+                libro.getImagenLateralUrl() == null ? "" : libro.getImagenLateralUrl(),
+                libro.getImagenAbiertaUrl() == null ? "" : libro.getImagenAbiertaUrl());
         libroRepository.delete(libro);
+        eliminarImagenesTrasCommit(imagenes);
     }
 
     // ---- Métodos privados de apoyo ----
@@ -185,6 +275,12 @@ public class LibroService {
         if (dto.getImagenUrl() != null && !dto.getImagenUrl().isBlank()) {
             libro.setImagenUrl(dto.getImagenUrl());
         }
+        if (dto.getImagenLateralUrl() != null && !dto.getImagenLateralUrl().isBlank()) {
+            libro.setImagenLateralUrl(dto.getImagenLateralUrl());
+        }
+        if (dto.getImagenAbiertaUrl() != null && !dto.getImagenAbiertaUrl().isBlank()) {
+            libro.setImagenAbiertaUrl(dto.getImagenAbiertaUrl());
+        }
         if (dto.getActivo() != null) {
             libro.setActivo(dto.getActivo());
         }
@@ -209,6 +305,8 @@ public class LibroService {
         dto.setPrecio(libro.getPrecio());
         dto.setStock(libro.getStock());
         dto.setImagenUrl(libro.getImagenUrl());
+        dto.setImagenLateralUrl(libro.getImagenLateralUrl());
+        dto.setImagenAbiertaUrl(libro.getImagenAbiertaUrl());
         dto.setActivo(libro.getActivo());
         return dto;
     }

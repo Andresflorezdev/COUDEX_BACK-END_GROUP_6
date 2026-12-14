@@ -5,11 +5,13 @@ import com.codex.biblioteca_api.dto.CrearPedidoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoProductoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoResponseDTO;
 import com.codex.biblioteca_api.dto.DetallePedidoResponseDTO;
+import com.codex.biblioteca_api.dto.ItemPedidoResponseDTO;
 import com.codex.biblioteca_api.exception.RecursoNoEncontradoException;
 import com.codex.biblioteca_api.model.EstadoPedido;
 import com.codex.biblioteca_api.model.DetallePedido;
 import com.codex.biblioteca_api.model.PedidoUsuario;
 import com.codex.biblioteca_api.model.Libro;
+import com.codex.biblioteca_api.model.Usuario;
 import com.codex.biblioteca_api.repository.DetallePedidoRepository;
 import com.codex.biblioteca_api.repository.LibroRepository;
 import com.codex.biblioteca_api.repository.PedidoUsuarioRepository;
@@ -21,6 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 import java.util.Map;
@@ -29,6 +36,18 @@ import java.util.TreeMap;
 @Service
 @Transactional
 public class PedidoUsuarioService {
+
+    /** Flujo permitido de estados. Un pedido entregado o cancelado ya no cambia. */
+    private static final Map<EstadoPedido, Set<EstadoPedido>> TRANSICIONES = new EnumMap<>(EstadoPedido.class);
+
+    static {
+        TRANSICIONES.put(EstadoPedido.pendiente, EnumSet.of(EstadoPedido.confirmado, EstadoPedido.cancelado));
+        TRANSICIONES.put(EstadoPedido.confirmado, EnumSet.of(EstadoPedido.preparando, EstadoPedido.cancelado));
+        TRANSICIONES.put(EstadoPedido.preparando, EnumSet.of(EstadoPedido.en_camino, EstadoPedido.cancelado));
+        TRANSICIONES.put(EstadoPedido.en_camino, EnumSet.of(EstadoPedido.entregado));
+        TRANSICIONES.put(EstadoPedido.entregado, EnumSet.noneOf(EstadoPedido.class));
+        TRANSICIONES.put(EstadoPedido.cancelado, EnumSet.noneOf(EstadoPedido.class));
+    }
 
     private final PedidoUsuarioRepository pedidoRepository;
     private final DetallePedidoRepository detallePedidoRepository;
@@ -70,7 +89,7 @@ public class PedidoUsuarioService {
             detalle.setIdPedido(guardado.getIdPedido());
         }
         detallePedidoRepository.saveAll(calculado.detalles());
-        return mapearEntidadAResponse(guardado);
+        return mapearConDetalles(List.of(guardado)).get(0);
     }
 
     @Transactional(readOnly = true)
@@ -98,11 +117,7 @@ public class PedidoUsuarioService {
             pedidos = pedidoRepository.findAll();
         }
 
-        List<PedidoResponseDTO> respuesta = new ArrayList<>();
-        for (PedidoUsuario pedido : pedidos) {
-            respuesta.add(mapearEntidadAResponse(pedido));
-        }
-        return respuesta;
+        return mapearConDetalles(pedidos);
     }
 
     @Transactional(readOnly = true)
@@ -111,7 +126,7 @@ public class PedidoUsuarioService {
         if (!esAdmin && !pedido.getIdUsuario().equals(callerId)) {
             throw new AccessDeniedException("No tienes permisos para consultar este pedido");
         }
-        return mapearEntidadAResponse(pedido);
+        return mapearConDetalles(List.of(pedido)).get(0);
     }
 
     @Transactional(readOnly = true)
@@ -145,8 +160,13 @@ public class PedidoUsuarioService {
             fechaFinal = LocalDateTime.now();
         }
 
+        EstadoPedido estadoAnterior = pedido.getEstado();
+        validarTransicion(estadoAnterior, estadoFinal);
         mapearRequestAEntidad(requestDTO, pedido);
         pedido.setEstado(estadoFinal);
+        if (estadoAnterior != estadoFinal && estadoFinal == EstadoPedido.cancelado) {
+            devolverStock(pedido.getIdPedido());
+        }
         pedido.setFechaPedido(fechaFinal);
         List<DetallePedido> detallesExistentes = detallePedidoRepository
                 .findByIdPedidoOrderByIdDetalleAsc(pedido.getIdPedido());
@@ -161,13 +181,56 @@ public class PedidoUsuarioService {
         pedido.setTotal(calcularTotal(pedido.getSubtotal(), pedido.getCostoEnvio()));
 
         PedidoUsuario actualizado = pedidoRepository.save(pedido);
-        return mapearEntidadAResponse(actualizado);
+        return mapearConDetalles(List.of(actualizado)).get(0);
+    }
+
+    /** Cambia solo el estado de un pedido, validando el flujo y devolviendo stock si se cancela. */
+    public PedidoResponseDTO cambiarEstado(Long id, EstadoPedido nuevoEstado) {
+        PedidoUsuario pedido = buscarEntidadPorId(id);
+        EstadoPedido anterior = pedido.getEstado();
+        validarTransicion(anterior, nuevoEstado);
+        if (anterior != nuevoEstado) {
+            pedido.setEstado(nuevoEstado);
+            if (nuevoEstado == EstadoPedido.cancelado) {
+                devolverStock(id);
+            }
+            pedido = pedidoRepository.save(pedido);
+        }
+        return mapearConDetalles(List.of(pedido)).get(0);
     }
 
     public void eliminar(Long id) {
         PedidoUsuario pedido = buscarEntidadPorId(id);
+        // Un pedido que aún tenía los libros apartados los libera al borrarse.
+        if (pedido.getEstado() != EstadoPedido.cancelado && pedido.getEstado() != EstadoPedido.entregado) {
+            devolverStock(id);
+        }
         detallePedidoRepository.deleteByIdPedido(id);
         pedidoRepository.delete(pedido);
+    }
+
+    private void validarTransicion(EstadoPedido actual, EstadoPedido nuevo) {
+        if (nuevo == null || actual == nuevo) {
+            return;
+        }
+        if (actual == null || !TRANSICIONES.getOrDefault(actual, EnumSet.noneOf(EstadoPedido.class)).contains(nuevo)) {
+            throw new IllegalArgumentException("No se puede pasar un pedido de '" + actual + "' a '" + nuevo + "'");
+        }
+    }
+
+    /** Devuelve al inventario las unidades de un pedido, bloqueando cada libro en orden estable. */
+    private void devolverStock(Long idPedido) {
+        Map<String, Long> cantidades = new TreeMap<>();
+        for (DetallePedido detalle : detallePedidoRepository.findByIdPedidoOrderByIdDetalleAsc(idPedido)) {
+            cantidades.merge(detalle.getIdLibro(), detalle.getCantidad().longValue(), Long::sum);
+        }
+        for (Map.Entry<String, Long> entrada : cantidades.entrySet()) {
+            // Si el libro fue eliminado del catálogo no hay nada que reponer.
+            libroRepository.buscarPorIdConBloqueo(entrada.getKey()).ifPresent(libro -> {
+                libro.setStock(Math.toIntExact(libro.getStock().longValue() + entrada.getValue()));
+                libroRepository.save(libro);
+            });
+        }
     }
 
     private PedidoUsuario buscarEntidadPorId(Long id) {
@@ -255,16 +318,55 @@ public class PedidoUsuarioService {
         destino.setCostoEnvio(requestDTO.getCostoEnvio());
     }
 
-    private PedidoResponseDTO mapearEntidadAResponse(PedidoUsuario entidad) {
-        return new PedidoResponseDTO(
-                entidad.getIdPedido(),
-                entidad.getIdDireccion(),
-                entidad.getFechaPedido(),
-                entidad.getEstado(),
-                entidad.getSubtotal(),
-                entidad.getCostoEnvio(),
-                entidad.getTotal(),
-                entidad.getIdUsuario()
-        );
+    /**
+     * Arma las respuestas cargando clientes, líneas y libros en lote (3 consultas en total,
+     * sin importar cuántos pedidos haya) para evitar el problema N+1.
+     */
+    private List<PedidoResponseDTO> mapearConDetalles(List<PedidoUsuario> pedidos) {
+        if (pedidos.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<Long> idsPedido = pedidos.stream().map(PedidoUsuario::getIdPedido).toList();
+        Set<Long> idsUsuario = new HashSet<>();
+        pedidos.forEach(p -> idsUsuario.add(p.getIdUsuario()));
+
+        Map<Long, Usuario> usuarios = new HashMap<>();
+        usuarioRepository.findAllById(idsUsuario).forEach(u -> usuarios.put(u.getIdUsuario(), u));
+
+        Map<Long, List<DetallePedido>> detallesPorPedido = new HashMap<>();
+        Set<String> idsLibro = new HashSet<>();
+        for (DetallePedido d : detallePedidoRepository.findByIdPedidoIn(idsPedido)) {
+            detallesPorPedido.computeIfAbsent(d.getIdPedido(), k -> new ArrayList<>()).add(d);
+            idsLibro.add(d.getIdLibro());
+        }
+        Map<String, Libro> libros = new HashMap<>();
+        libroRepository.findAllById(idsLibro).forEach(l -> libros.put(l.getIdLibro(), l));
+
+        List<PedidoResponseDTO> respuesta = new ArrayList<>();
+        for (PedidoUsuario p : pedidos) {
+            PedidoResponseDTO dto = new PedidoResponseDTO(
+                    p.getIdPedido(), p.getIdDireccion(), p.getFechaPedido(), p.getEstado(),
+                    p.getSubtotal(), p.getCostoEnvio(), p.getTotal(), p.getIdUsuario());
+            Usuario u = usuarios.get(p.getIdUsuario());
+            if (u != null) {
+                dto.setCliente((u.getNombres() + " " + u.getApellidos()).trim());
+                dto.setCorreoCliente(u.getCorreo());
+                dto.setCiudadCliente(u.getCiudad());
+            }
+            List<ItemPedidoResponseDTO> items = new ArrayList<>();
+            for (DetallePedido d : detallesPorPedido.getOrDefault(p.getIdPedido(), List.of())) {
+                Libro l = libros.get(d.getIdLibro());
+                items.add(new ItemPedidoResponseDTO(
+                        d.getIdLibro(),
+                        l != null ? l.getTitulo() : null,
+                        l != null ? l.getAutor() : null,
+                        l != null ? l.getImagenUrl() : null,
+                        d.getCantidad(),
+                        d.getPrecioUnitario()));
+            }
+            dto.setDetalles(items);
+            respuesta.add(dto);
+        }
+        return respuesta;
     }
 }

@@ -4,6 +4,8 @@ import com.codex.biblioteca_api.model.EstadoPedido;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 public class PedidoResponseDTO {
 
@@ -15,6 +17,11 @@ public class PedidoResponseDTO {
     private BigDecimal costoEnvio;
     private BigDecimal total;
     private Long idUsuario;
+    // Datos del cliente y de los libros para que las pantallas no tengan que consultarlos uno a uno.
+    private String cliente;
+    private String correoCliente;
+    private String ciudadCliente;
+    private List<ItemPedidoResponseDTO> detalles = new ArrayList<>();
 
     public PedidoResponseDTO() {}
 
@@ -91,5 +98,37 @@ public class PedidoResponseDTO {
 
     public void setIdUsuario(Long idUsuario) {
         this.idUsuario = idUsuario;
+    }
+
+    public String getCliente() {
+        return cliente;
+    }
+
+    public void setCliente(String cliente) {
+        this.cliente = cliente;
+    }
+
+    public String getCorreoCliente() {
+        return correoCliente;
+    }
+
+    public void setCorreoCliente(String correoCliente) {
+        this.correoCliente = correoCliente;
+    }
+
+    public String getCiudadCliente() {
+        return ciudadCliente;
+    }
+
+    public void setCiudadCliente(String ciudadCliente) {
+        this.ciudadCliente = ciudadCliente;
+    }
+
+    public List<ItemPedidoResponseDTO> getDetalles() {
+        return detalles;
+    }
+
+    public void setDetalles(List<ItemPedidoResponseDTO> detalles) {
+        this.detalles = detalles;
     }
 }

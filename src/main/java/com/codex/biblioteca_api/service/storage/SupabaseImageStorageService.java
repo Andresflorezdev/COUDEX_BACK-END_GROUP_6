@@ -1,6 +1,8 @@
 package com.codex.biblioteca_api.service.storage;
 
 import com.codex.biblioteca_api.config.storage.SupabaseS3Properties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -28,6 +30,8 @@ import javax.crypto.spec.SecretKeySpec;
 @Service
 public class SupabaseImageStorageService {
 
+    private static final Logger LOG = LoggerFactory.getLogger(SupabaseImageStorageService.class);
+    private static final String PREFIJO_PORTADAS = "book-covers/";
     private static final byte[] PNG_MAGIC = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
     private static final long MAX_FILE_SIZE_BYTES = 5L * 1024 * 1024;
     private static final DateTimeFormatter AWS_DATE = DateTimeFormatter
@@ -65,15 +69,38 @@ public class SupabaseImageStorageService {
                     "El archivo no tiene un formato de imagen compatible");
         }
 
-        String llaveObjeto = "book-covers/" + UUID.randomUUID() + tipo.extension();
-        subirFirmado(endpoint, llaveObjeto, tipo.contentType(), contenido);
+        String llaveObjeto = PREFIJO_PORTADAS + UUID.randomUUID() + tipo.extension();
+        enviarFirmado("PUT", endpoint, llaveObjeto, tipo.contentType(), contenido);
 
         String basePublica = construirBasePublica(endpoint);
         String url = basePublica + "/" + properties.bucket() + "/" + llaveObjeto;
         return new ImagenSubida(url, llaveObjeto);
     }
 
-    private void subirFirmado(URI endpoint, String llaveObjeto, String tipoContenido, byte[] contenido) {
+    /**
+     * Elimina una imagen previamente subida a partir de su URL pública. Es "mejor esfuerzo":
+     * un fallo de limpieza se registra pero no interrumpe la operación del usuario.
+     * Solo se borran objetos propios (prefijo book-covers/ del bucket configurado); las URL
+     * externas o antiguas se ignoran.
+     */
+    public void eliminarSilencioso(String urlPublica) {
+        if (urlPublica == null || urlPublica.isBlank()) {
+            return;
+        }
+        try {
+            URI endpoint = validarConfiguracion();
+            String prefijo = construirBasePublica(endpoint) + "/" + properties.bucket() + "/" + PREFIJO_PORTADAS;
+            if (!urlPublica.startsWith(prefijo)) {
+                return;
+            }
+            String llaveObjeto = PREFIJO_PORTADAS + urlPublica.substring(prefijo.length());
+            enviarFirmado("DELETE", endpoint, llaveObjeto, null, new byte[0]);
+        } catch (RuntimeException ex) {
+            LOG.warn("No se pudo eliminar la imagen huérfana {}: {}", urlPublica, ex.getMessage());
+        }
+    }
+
+    private void enviarFirmado(String metodo, URI endpoint, String llaveObjeto, String tipoContenido, byte[] contenido) {
         Instant ahora = Instant.now();
         String fechaAws = AWS_DATE.format(ahora);
         String fecha = AWS_DAY.format(ahora);
@@ -85,13 +112,18 @@ public class SupabaseImageStorageService {
                 + codificarRuta(llaveObjeto);
         URI uriObjeto = URI.create(endpoint.getScheme() + "://" + endpoint.getRawAuthority() + rutaObjeto);
 
-        String encabezadosCanonicos = String.join("\n", List.of(
-                "content-type:" + tipoContenido,
-                "host:" + host,
-                "x-amz-content-sha256:" + hashContenido,
-                "x-amz-date:" + fechaAws));
-        String encabezadosFirmados = "content-type;host;x-amz-content-sha256;x-amz-date";
-        String solicitudCanonica = "PUT\n" + rutaObjeto + "\n\n"
+        // Los encabezados canónicos van en orden alfabético; content-type solo existe al subir.
+        List<String> canonicos = new java.util.ArrayList<>();
+        if (tipoContenido != null) {
+            canonicos.add("content-type:" + tipoContenido);
+        }
+        canonicos.add("host:" + host);
+        canonicos.add("x-amz-content-sha256:" + hashContenido);
+        canonicos.add("x-amz-date:" + fechaAws);
+        String encabezadosCanonicos = String.join("\n", canonicos);
+        String encabezadosFirmados = (tipoContenido != null ? "content-type;" : "")
+                + "host;x-amz-content-sha256;x-amz-date";
+        String solicitudCanonica = metodo + "\n" + rutaObjeto + "\n\n"
                 // CanonicalHeaders termina con LF y el separador previo a SignedHeaders
                 // agrega otro LF; debe quedar una línea vacía entre ambos bloques.
                 + encabezadosCanonicos + "\n\n" + encabezadosFirmados + "\n" + hashContenido;
@@ -101,23 +133,26 @@ public class SupabaseImageStorageService {
         String autorizacion = "AWS4-HMAC-SHA256 Credential=" + properties.accessKey() + "/" + alcance
                 + ", SignedHeaders=" + encabezadosFirmados + ", Signature=" + firma;
 
-        HttpRequest solicitud = HttpRequest.newBuilder(uriObjeto)
+        HttpRequest.Builder constructor = HttpRequest.newBuilder(uriObjeto)
                 .timeout(Duration.ofSeconds(90))
-                .header("Content-Type", tipoContenido)
                 .header("x-amz-content-sha256", hashContenido)
                 .header("x-amz-date", fechaAws)
-                .header("Authorization", autorizacion)
-                .PUT(HttpRequest.BodyPublishers.ofByteArray(contenido))
-                .build();
+                .header("Authorization", autorizacion);
+        if (tipoContenido != null) {
+            constructor.header("Content-Type", tipoContenido);
+        }
+        HttpRequest solicitud = ("DELETE".equals(metodo)
+                ? constructor.DELETE()
+                : constructor.PUT(HttpRequest.BodyPublishers.ofByteArray(contenido))).build();
         try {
             HttpResponse<Void> respuesta = httpClient.send(solicitud, HttpResponse.BodyHandlers.discarding());
             if (respuesta.statusCode() < 200 || respuesta.statusCode() >= 300) {
                 throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-                        "Supabase Storage rechazó la carga (HTTP " + respuesta.statusCode() + ")");
+                        "Supabase Storage rechazó la operación (HTTP " + respuesta.statusCode() + ")");
             }
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
-            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "La carga a Supabase fue interrumpida", ex);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "La operación con Supabase fue interrumpida", ex);
         } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "No fue posible conectar con Supabase Storage", ex);
         }

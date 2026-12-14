@@ -9,6 +9,8 @@ public interface DetallePedidoRepository extends JpaRepository<DetallePedido, In
 
     List<DetallePedido> findByIdPedidoOrderByIdDetalleAsc(Long idPedido);
 
+    List<DetallePedido> findByIdPedidoIn(java.util.Collection<Long> idsPedido);
+
     boolean existsByIdLibro(String idLibro);
 
     void deleteByIdPedido(Long idPedido);

@@ -62,8 +62,17 @@ public class Libro {
     @Column(name = "stock", nullable = false)
     private Integer stock;
 
+    // Imagen frontal (portada). Es la imagen principal y la única que tenían los libros antiguos.
     @Column(name = "imagen_url", columnDefinition = "TEXT")
     private String imagenUrl;
+
+    // Fotografía del libro visto de lado. Opcional.
+    @Column(name = "imagen_lateral_url", columnDefinition = "TEXT")
+    private String imagenLateralUrl;
+
+    // Fotografía del libro abierto, mostrando su interior. Opcional.
+    @Column(name = "imagen_abierta_url", columnDefinition = "TEXT")
+    private String imagenAbiertaUrl;
 
     @Column(name = "activo")
     private Boolean activo = true;
@@ -123,6 +132,12 @@ public class Libro {
 
     public String getImagenUrl() { return imagenUrl; }
     public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }
+
+    public String getImagenLateralUrl() { return imagenLateralUrl; }
+    public void setImagenLateralUrl(String imagenLateralUrl) { this.imagenLateralUrl = imagenLateralUrl; }
+
+    public String getImagenAbiertaUrl() { return imagenAbiertaUrl; }
+    public void setImagenAbiertaUrl(String imagenAbiertaUrl) { this.imagenAbiertaUrl = imagenAbiertaUrl; }
 
     public Boolean getActivo() { return activo; }
     public void setActivo(Boolean activo) { this.activo = activo; }

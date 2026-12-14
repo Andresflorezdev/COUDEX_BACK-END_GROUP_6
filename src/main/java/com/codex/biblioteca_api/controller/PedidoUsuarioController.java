@@ -1,6 +1,7 @@
 package com.codex.biblioteca_api.controller;
 
 import com.codex.biblioteca_api.config.auth.JwtUtils;
+import com.codex.biblioteca_api.dto.CambiarEstadoPedidoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoRequestDTO;
 import com.codex.biblioteca_api.dto.CrearPedidoRequestDTO;
 import com.codex.biblioteca_api.dto.PedidoResponseDTO;
@@ -70,6 +71,14 @@ public class PedidoUsuarioController {
     public ResponseEntity<PedidoResponseDTO> actualizar(@PathVariable Long id,
                                                         @Valid @RequestBody PedidoRequestDTO requestDTO) {
         return ResponseEntity.ok(pedidoService.actualizar(id, requestDTO));
+    }
+
+    @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Cambia el estado de un pedido validando el flujo; al cancelar devuelve el stock (requiere rol admin)")
+    public ResponseEntity<PedidoResponseDTO> cambiarEstado(@PathVariable Long id,
+                                                           @Valid @RequestBody CambiarEstadoPedidoRequestDTO requestDTO) {
+        return ResponseEntity.ok(pedidoService.cambiarEstado(id, requestDTO.estado()));
     }
 
     @DeleteMapping("/{id}")
