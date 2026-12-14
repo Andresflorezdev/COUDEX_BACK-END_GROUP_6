@@ -63,6 +63,10 @@ public class LibroRequestDTO {
 
     private String imagenUrl;
 
+    private String imagenLateralUrl;
+
+    private String imagenAbiertaUrl;
+
     private Boolean activo;
 
     public LibroRequestDTO() {}
@@ -108,6 +112,12 @@ public class LibroRequestDTO {
 
     public String getImagenUrl() { return imagenUrl; }
     public void setImagenUrl(String imagenUrl) { this.imagenUrl = imagenUrl; }
+
+    public String getImagenLateralUrl() { return imagenLateralUrl; }
+    public void setImagenLateralUrl(String imagenLateralUrl) { this.imagenLateralUrl = imagenLateralUrl; }
+
+    public String getImagenAbiertaUrl() { return imagenAbiertaUrl; }
+    public void setImagenAbiertaUrl(String imagenAbiertaUrl) { this.imagenAbiertaUrl = imagenAbiertaUrl; }
 
     public Boolean getActivo() { return activo; }
     public void setActivo(Boolean activo) { this.activo = activo; }

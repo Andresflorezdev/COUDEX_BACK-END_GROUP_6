@@ -1,7 +1,9 @@
 package com.codex.biblioteca_api.controller;
 
 import com.codex.biblioteca_api.config.auth.JwtUtils;
+import com.codex.biblioteca_api.dto.AdminCrearUsuarioRequest;
 import com.codex.biblioteca_api.dto.CambiarPasswordRequest;
+import com.codex.biblioteca_api.dto.UsuarioCreadoResponse;
 import com.codex.biblioteca_api.dto.UsuarioResponse;
 import com.codex.biblioteca_api.dto.UsuarioUpdateRequest;
 import com.codex.biblioteca_api.service.UsuarioService;
@@ -34,6 +36,14 @@ public class UsuarioController {
         return usuarioService.listar(activo);
     }
 
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Crea una cuenta de cliente o administrador (solo admin). Sin contraseña, genera una temporal")
+    public UsuarioCreadoResponse crear(@Valid @RequestBody AdminCrearUsuarioRequest req) {
+        return usuarioService.crearComoAdmin(req);
+    }
+
     @GetMapping("/{id}")
     @Operation(summary = "Obtiene un usuario por id (requiere sesión; cuenta propia o cualquier usuario si es admin)")
     public UsuarioResponse obtener(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
@@ -62,6 +72,13 @@ public class UsuarioController {
     @Operation(summary = "Activa la cuenta de un usuario (solo admin)")
     public UsuarioResponse activar(@PathVariable Long id) {
         return usuarioService.activar(id);
+    }
+
+    @PatchMapping("/{id}/desactivar")
+    @PreAuthorize("hasRole('admin')")
+    @Operation(summary = "Desactiva la cuenta de otro usuario (solo admin; no su propia cuenta)")
+    public UsuarioResponse desactivarComoAdmin(@PathVariable Long id, @AuthenticationPrincipal Jwt jwt) {
+        return usuarioService.desactivarComoAdmin(id, JwtUtils.obtenerIdUsuario(jwt));
     }
 
     @DeleteMapping("/{id}")

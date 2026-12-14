@@ -34,6 +34,16 @@ public class Usuario {
     @Column(name = "telefono", length = 10)
     private String telefono;
 
+    @Column(name = "ciudad", length = 100)
+    private String ciudad;
+
+    @Column(name = "direccion", length = 200)
+    private String direccion;
+
+    // Géneros que le gustan al lector, separados por coma (ej. "Realismo mágico,Poesía").
+    @Column(name = "preferencias_lectoras", length = 300)
+    private String preferenciasLectoras;
+
     @Column(name = "password", nullable = false, length = 255)
     private String password;
 
@@ -75,6 +85,15 @@ public class Usuario {
 
     public String getTelefono() { return telefono; }
     public void setTelefono(String telefono) { this.telefono = telefono; }
+
+    public String getCiudad() { return ciudad; }
+    public void setCiudad(String ciudad) { this.ciudad = ciudad; }
+
+    public String getDireccion() { return direccion; }
+    public void setDireccion(String direccion) { this.direccion = direccion; }
+
+    public String getPreferenciasLectoras() { return preferenciasLectoras; }
+    public void setPreferenciasLectoras(String preferenciasLectoras) { this.preferenciasLectoras = preferenciasLectoras; }
 
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }

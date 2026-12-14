@@ -14,5 +14,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     List<Usuario> findByActivoTrue();
 
+    long countByActivo(Boolean activo);
+
+    long countByRolAndActivoTrue(com.codex.biblioteca_api.model.RolUsuario rol);
+
     List<Usuario> findByActivo(Boolean activo);
 }

@@ -8,7 +8,6 @@ import com.codex.biblioteca_api.dto.LibroResponseDTO;
 import com.codex.biblioteca_api.model.CategoriaLibro;
 import com.codex.biblioteca_api.model.RegionLibro;
 import com.codex.biblioteca_api.service.LibroService;
-import com.codex.biblioteca_api.service.storage.SupabaseImageStorageService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -29,21 +28,18 @@ import org.springframework.web.bind.annotation.*;
 public class LibroController {
 
     private final LibroService libroService;
-    private final SupabaseImageStorageService imageStorageService;
 
-    public LibroController(LibroService libroService, SupabaseImageStorageService imageStorageService) {
+    public LibroController(LibroService libroService) {
         this.libroService = libroService;
-        this.imageStorageService = imageStorageService;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('admin')")
-    @Operation(summary = "Crea un libro y sube su portada a Supabase Storage (requiere rol admin)",
-            description = "Envía los campos del libro y el archivo imagen en una sola solicitud multipart/form-data")
+    @Operation(summary = "Crea un libro y sube sus imágenes (frontal obligatoria, lateral y abierta opcionales) a Supabase Storage (requiere rol admin)",
+            description = "Envía los campos del libro y los archivos imagen (frontal), imagenLateral e imagenAbierta en una sola solicitud multipart/form-data")
     public ResponseEntity<LibroResponseDTO> crearConImagen(
             @Valid @ModelAttribute CrearLibroMultipartRequestDTO formulario) {
-        formulario.setImagenUrl(imageStorageService.subir(formulario.getImagen()).url());
-        LibroResponseDTO creado = libroService.crear(formulario);
+        LibroResponseDTO creado = libroService.crearConImagenes(formulario);
         return ResponseEntity.status(HttpStatus.CREATED).body(creado);
     }
 
@@ -81,15 +77,12 @@ public class LibroController {
 
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('admin')")
-    @Operation(summary = "Actualiza un libro y opcionalmente su portada (requiere rol admin)",
-            description = "Envía los campos del libro y, si se desea cambiar la portada, el archivo imagen en multipart/form-data")
+    @Operation(summary = "Actualiza un libro y opcionalmente cualquiera de sus tres imágenes (requiere rol admin)",
+            description = "Envía los campos del libro y, cada imagen enviada (imagen, imagenLateral, imagenAbierta) reemplaza solo a la suya; las demás se conservan")
     public ResponseEntity<LibroResponseDTO> actualizarConImagen(
             @PathVariable String id,
             @Valid @ModelAttribute ActualizarLibroMultipartRequestDTO formulario) {
-        if (formulario.getImagen() != null && !formulario.getImagen().isEmpty()) {
-            formulario.setImagenUrl(imageStorageService.subir(formulario.getImagen()).url());
-        }
-        return ResponseEntity.ok(libroService.actualizar(id, formulario));
+        return ResponseEntity.ok(libroService.actualizarConImagenes(id, formulario));
     }
 
     @PatchMapping("/{id}/activar")
