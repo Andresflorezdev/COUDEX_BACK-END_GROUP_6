@@ -1,7 +1,7 @@
 package com.codex.biblioteca_api.model;
 
 /**
- * Estados de un pedido. Los valores deben existir en el tipo ENUM "estado_pedido" de PostgreSQL
+ * Estados de un pedido. Los valores deben existir en el tipo ENUM "estadopedido" de PostgreSQL
  * (ver docs/migraciones/001_imagenes_estados_usuarios.sql).
  */
 public enum EstadoPedido {
