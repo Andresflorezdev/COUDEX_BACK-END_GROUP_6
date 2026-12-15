@@ -22,10 +22,14 @@
 
 -- ---------------------------------------------------------------------
 -- BLOQUE 1 — Nuevos estados de pedido (ejecutar y confirmar antes del bloque 2)
+-- El tipo se llama estadopedido (sin guion bajo), igual que rolusuario o categorialibro:
+-- es el nombre que le da Hibernate a partir de la clase EstadoPedido. Compruébalo con:
+--   SELECT udt_name FROM information_schema.columns
+--    WHERE table_name = 'pedidos_usuario' AND column_name = 'estado';
 -- ---------------------------------------------------------------------
-ALTER TYPE estado_pedido ADD VALUE IF NOT EXISTS 'preparando';
-ALTER TYPE estado_pedido ADD VALUE IF NOT EXISTS 'en_camino';
-ALTER TYPE estado_pedido ADD VALUE IF NOT EXISTS 'entregado';
+ALTER TYPE estadopedido ADD VALUE IF NOT EXISTS 'preparando';
+ALTER TYPE estadopedido ADD VALUE IF NOT EXISTS 'en_camino';
+ALTER TYPE estadopedido ADD VALUE IF NOT EXISTS 'entregado';
 
 -- ---------------------------------------------------------------------
 -- BLOQUE 2 — Columnas nuevas
@@ -42,7 +46,7 @@ ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS preferencias_lectoras VARCHAR(300)
 -- ---------------------------------------------------------------------
 -- Verificación (solo lectura)
 -- ---------------------------------------------------------------------
--- SELECT unnest(enum_range(NULL::estado_pedido));
+-- SELECT unnest(enum_range(NULL::estadopedido));
 -- SELECT column_name FROM information_schema.columns
 --  WHERE table_name IN ('libro','usuarios')
 --    AND column_name IN ('imagen_lateral_url','imagen_abierta_url','ciudad','direccion','preferencias_lectoras');
